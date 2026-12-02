@@ -140,6 +140,34 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
     <div id="bFiles"></div>
   </div>
   <div class="card">
+    <h2>음색 정리 (선택)</h2>
+    <div class="sub">처리가 끝난 음절들을 한꺼번에 다듬습니다. 원본 분석 결과는 그대로 두고, 미리듣기와 저장에만 적용되니 슬라이더를 바꿔 가며 들어 보세요.</div>
+    <label class="sub"><input type="checkbox" id="bnOn" checked> 음색 정리 적용</label>
+    <div class="slider" style="margin-top:8px">
+      <div class="top"><span>목소리 매끄럽게 (떨림·거친 부분 줄이기)</span><span id="v_bnSmooth"></span></div>
+      <input type="range" id="bnSmooth" min="0" max="100" step="5" value="40">
+    </div>
+    <div class="slider">
+      <div class="top"><span>숨소리·거친 소리 줄이기</span><span id="v_bnAp"></span></div>
+      <input type="range" id="bnAp" min="0" max="100" step="5" value="0">
+    </div>
+    <div class="slider">
+      <div class="top"><span>음높이를 같은 높이로 맞추기</span><span id="v_bnPitch"></span></div>
+      <input type="range" id="bnPitch" min="0" max="100" step="5" value="100">
+    </div>
+    <div class="slider">
+      <div class="top"><span>한 음절 안의 음정 흔들림 줄이기</span><span id="v_bnFlat"></span></div>
+      <input type="range" id="bnFlat" min="0" max="100" step="5" value="70">
+    </div>
+    <div class="slider">
+      <div class="top"><span>크기(dB) 맞추기</span><span id="v_bnLevel"></span></div>
+      <input type="range" id="bnLevel" min="0" max="100" step="5" value="100">
+    </div>
+    <label class="sub">기준 음높이(Hz, 비우면 자동)<input type="number" id="bnHz" placeholder="자동" min="60" max="800"></label>
+    <div id="bnStat" class="sub" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
     <h2>결과 확인</h2>
     <div id="bSummary" class="sub">아직 처리한 음절이 없습니다.</div>
     <div id="bWarn" class="sub warn" style="white-space:pre-wrap"></div>
@@ -171,9 +199,17 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
     <div class="sub" style="margin-top:8px">원곡 파일 (보컬이 있는 음원. 목소리 부분과 음높이를 가이드로 표시합니다)</div>
     <input type="file" id="sGuide" accept="audio/*">
     <div id="sFileInfo" class="sub" style="margin-top:6px"></div>
+    <label class="sub"><input type="checkbox" id="sGuideUseInst" checked> 반주 파일로 원곡에서 보컬만 남겨서 분석 (반주가 원곡과 같은 곡의 보컬 없는 버전일 때 가장 정확합니다)</label>
     <div class="row" style="margin-top:8px">
-      <label class="sub">원곡 최저 음높이(Hz)<input type="number" id="sGmin" value="80" min="40" max="300"></label>
-      <label class="sub">최고 음높이(Hz)<input type="number" id="sGmax" value="900" min="300" max="1500"></label>
+      <label class="sub">추출 방식<select id="sGuideMethod"><option value="melody" selected>멜로디 추출 (추천)</option><option value="world">WORLD (보컬만 있는 음원용)</option></select></label>
+    </div>
+    <div class="slider" style="margin-top:8px">
+      <div class="top"><span>민감도 (작을수록 약한 소리도 잡음)</span><span id="v_sGuideTau"></span></div>
+      <input type="range" id="sGuideTau" min="10" max="70" step="5" value="30">
+    </div>
+    <div class="row">
+      <label class="sub">원곡 최저 음높이(Hz)<input type="number" id="sGmin" value="100" min="40" max="300"></label>
+      <label class="sub">최고 음높이(Hz)<input type="number" id="sGmax" value="1000" min="300" max="1500"></label>
     </div>
     <button class="primary" id="sGuideRun">원곡에서 음높이 추출</button>
     <button id="sGuideCopy">가이드를 선택한 트랙의 노트로 만들기</button>
@@ -183,7 +219,7 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
     </div>
     <label class="sub"><input type="checkbox" id="sKeyNotes" checked> 키를 바꿀 때 노트와 가이드도 같이 이동</label><br>
     <button class="primary" id="sKeyApply">키 변환 적용</button>
-    <div class="sub">긴 곡은 키 변환에 몇 분이 걸릴 수 있습니다. 조용한 곳에서 화면을 켜 둔 채로 기다려 주세요.</div>
+    <div class="sub">긴 곡은 키 변환에 몇 분이 걸릴 수 있습니다. 화면을 켜 둔 채로 기다려 주세요.</div>
     <div class="row" style="margin-top:8px">
       <label class="sub">반주 시작 위치(초)<input type="number" id="sOffset" value="0" step="0.1"></label>
       <label class="sub">반주 볼륨<input type="range" id="sAccGain" min="0" max="150" value="80"></label>
@@ -200,20 +236,40 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
     <div style="margin-top:8px">
       <button class="primary" id="sModeScroll">이동</button>
       <button id="sModeNote">노트</button>
+      <button id="sModeDel">노트 지우개</button>
       <button id="sModePitch">피치선 그리기</button>
-      <button id="sModeErase">피치선 지우기</button>
+      <button id="sModeErase">피치선 지우개</button>
+      <button id="sUndo">되돌리기</button>
     </div>
     <div id="sModeHint" class="sub"></div>
     <div class="row" style="margin-top:8px">
       <label class="sub">BPM<input type="number" id="sBpm" value="120" min="30" max="300"></label>
-      <label class="sub">마디 수<input type="number" id="sMeasures" value="16" min="1" max="128"></label>
+      <label class="sub">마디 수<input type="number" id="sMeasures" value="16" min="1" max="200"></label>
       <label class="sub">격자<select id="sGrid"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25" selected>1/16</option><option value="0.125">1/32</option></select></label>
     </div>
     <div class="row">
       <label class="sub">새 노트 기본 가사<input type="text" id="sDefLyric" value="あ"></label>
-      <div><button id="sZoomOut">가로 축소</button><button id="sZoomIn">가로 확대</button></div>
+    </div>
+    <div>
+      <button id="sZoomOut">가로 축소</button><button id="sZoomIn">가로 확대</button><button id="sFit">곡 전체 보기</button>
+      <button id="sRowOut">세로 축소</button><button id="sRowIn">세로 확대</button>
     </div>
     <div id="rollWrap"><canvas id="roll"></canvas><div id="rollSpacer"></div></div>
+
+    <div class="sub" style="margin-top:8px">선택한 노트 (노트 모드에서 노트를 누르세요)</div>
+    <div>
+      <button id="sNoteDel">삭제</button><button id="sNoteDup">복제</button>
+      <button id="sLenDown">길이 −</button><button id="sLenUp">길이 +</button>
+      <button id="sNoteUp">음 ↑</button><button id="sNoteDown">음 ↓</button>
+      <button id="sNoteUp12">옥타브 ↑</button><button id="sNoteDown12">옥타브 ↓</button>
+    </div>
+    <div class="sub" style="margin-top:6px">피치선 모양 (선택한 노트에 자동으로 만들어 줍니다)</div>
+    <div>
+      <button id="sPVib">비브라토</button><button id="sPScoop">스쿱(아래서 올라옴)</button>
+      <button id="sPFall">폴(끝에서 내려감)</button><button id="sPClear">피치선 지우기</button>
+      <select id="sPitchAmt" style="width:auto"><option value="0.6">약하게</option><option value="1" selected>보통</option><option value="1.6">강하게</option></select>
+    </div>
+
     <div style="margin-top:8px">
       <button class="primary" id="sPlay">재생</button>
       <button id="sStop">정지</button>
@@ -225,14 +281,11 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
   </div>
 
   <div class="card">
-    <h2>4. 노트와 가사</h2>
+    <h2>4. 가사</h2>
     <div id="sNoteInfo" class="sub"></div>
     <input type="text" id="sLyric" placeholder="가사 (가나, 로마자 ka, 한글 카)">
     <div id="sLyricHint" class="sub"></div>
     <button class="primary" id="sLyricApply">가사 적용</button>
-    <button id="sNoteUp">음 +1</button><button id="sNoteDown">음 -1</button>
-    <button id="sNoteUp12">+12</button><button id="sNoteDown12">-12</button>
-    <button id="sNoteDel">노트 삭제</button>
     <div class="sub" style="margin-top:8px">아래 음절을 누르면 선택한 노트의 가사가 바뀌고 다음 노트로 넘어갑니다.</div>
     <div id="sPicker"></div>
     <div class="sub" style="margin-top:8px">가사 일괄 입력 (선택한 노트부터 시간 순서대로, 띄어쓰기로 구분)</div>
@@ -982,7 +1035,7 @@ function projectFromJSON(j) {
   if (!j || j.version !== 1 || !Array.isArray(j.tracks)) throw new Error('프로젝트 파일 형식이 맞지 않습니다.');
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   return {
-    bpm: Math.max(30, Math.min(300, num(j.bpm, 120))), measures: Math.max(1, Math.min(128, Math.round(num(j.measures, 16)))),
+    bpm: Math.max(30, Math.min(300, num(j.bpm, 120))), measures: Math.max(1, Math.min(200, Math.round(num(j.measures, 16)))),
     grid: num(j.grid, 0.25), songOffset: num(j.songOffset, 0), accompShift: Math.round(num(j.accompShift, 0)), vp: j.vp || null,
     tracks: j.tracks.map((t, i) => ({
       name: String(t.name || '트랙 ' + (i + 1)), color: t.color || '#6366f1', mute: !!t.mute, gain: num(t.gain, 1), buf: null, dirty: true,
@@ -990,6 +1043,306 @@ function projectFromJSON(j) {
       pts: (t.pts || []).map(p => ({ t: num(p.t, 0), off: num(p.off, 0) })).sort((a, b) => a.t - b.t)
     }))
   };
+}
+// ---- 터치로 고르기 쉽게: 가까운 노트 찾기 ----
+function noteNear(notes, beat, pf, tol) {
+  let best = null, bd = tol;
+  for (const n of notes) {
+    if (beat < n.start - 0.02 || beat >= n.start + n.dur + 0.02) continue;
+    const d = Math.abs(n.pitch - pf);
+    if (d < bd) { bd = d; best = n; }
+  }
+  return best;
+}
+// 곡 길이에 맞는 마디 수
+function fitMeasures(durSec, offsetSec, bpm) {
+  return Math.max(4, Math.min(200, Math.ceil((durSec + Math.max(0, offsetSec)) * bpm / 60 / 4) + 1));
+}
+
+// ---- 피치선 프리셋 / 다듬기 (t 는 beat) ----
+function replaceRange(pts, t0, t1, add) {
+  const keep = pts.filter(p => p.t < t0 - 1e-9 || p.t > t1 + 1e-9);
+  for (const p of add) keep.push(p);
+  keep.sort((a, b) => a.t - b.t);
+  pts.length = 0; for (const p of keep) pts.push(p);
+  return pts;
+}
+// type: 'vibrato' | 'scoop' | 'fall' | 'clear'
+function applyPitchPreset(pts, note, type, amt, bpm) {
+  amt = amt || 1;
+  const t0 = note.start, t1 = note.start + note.dur, step = 1 / 32;
+  const beatsPerSec = bpm / 60;
+  if (type === 'clear') return replaceRange(pts, t0 - 0.01, t1 + 0.01, []);
+  const sample = (a, b, fn) => { const k = Math.max(2, Math.ceil((b - a) / step)); const out = []; for (let i = 0; i <= k; i++) { const t = a + (b - a) * i / k; out.push({ t, off: fn(t, i / k) }); } return out; };
+  if (type === 'vibrato') {
+    const a = t0 + note.dur * 0.4, b = t1 - Math.min(0.03 * note.dur, 0.05);
+    if (b - a < 0.1) return pts;
+    const depth = 0.4 * amt, period = beatsPerSec / 5.5;            // 주기(beat)
+    const fade = Math.max(0.2, (b - a) * 0.3);
+    return replaceRange(pts, a, b, sample(a, b, t => depth * Math.min(1, (t - a) / fade) * Math.sin(2 * Math.PI * (t - a) / period)));
+  }
+  if (type === 'scoop') {
+    const len = Math.min(0.12 * beatsPerSec, note.dur * 0.4);
+    return replaceRange(pts, t0, t0 + len, sample(t0, t0 + len, (t, u) => -1.5 * amt * (1 - smoothstep(u))));
+  }
+  if (type === 'fall') {
+    const len = Math.min(0.18 * beatsPerSec, note.dur * 0.4), a = t1 - len;
+    return replaceRange(pts, a, t1, sample(a, t1, (t, u) => -2 * amt * smoothstep(u)));
+  }
+  return pts;
+}
+// 그린 구간의 피치선을 이동 평균으로 매끄럽게
+function smoothOffsets(pts, t0, t1, w) {
+  if (t1 < t0) { const x = t0; t0 = t1; t1 = x; }
+  const idx = []; for (let i = 0; i < pts.length; i++) if (pts[i].t >= t0 - 1e-9 && pts[i].t <= t1 + 1e-9) idx.push(i);
+  if (idx.length < 3) return pts;
+  const src = idx.map(i => pts[i].off);
+  for (let k = 0; k < idx.length; k++) {
+    let s = 0, c = 0;
+    for (let d = -w; d <= w; d++) { const j = k + d; if (j >= 0 && j < idx.length) { s += src[j]; c++; } }
+    pts[idx[k]].off = s / c;
+  }
+  return pts;
+}
+
+// ---- 보컬 음높이 추출 (반주가 섞인 곡용): 하모닉 살리언스 + 비터비 추적 ----
+async function extractMelody(x, fs, o) {
+  o = o || {};
+  const fmin = o.fmin || 80, fmax = o.fmax || 900, tau = o.tau == null ? 0.3 : o.tau;
+  const N = 2048, half = N / 2, hop = Math.round(fs * 0.01), H = 10, stepC = 20;
+  const nFrames = Math.max(0, Math.floor(x.length / hop) + 1);
+  const nC = Math.floor(1200 * Math.log2(fmax / fmin) / stepC) + 1;
+  const hopSec = hop / fs;
+  if (nFrames < 2 || nC < 3) return { f0: new Float32Array(nFrames), hop: hopSec };
+  const binHz = fs / N;
+  const xp = new Float32Array(x.length + N); xp.set(x, half);
+  const cand = new Float64Array(nC);
+  for (let c = 0; c < nC; c++) cand[c] = fmin * Math.pow(2, c * stepC / 1200);
+  const posK = new Int32Array(nC * H), hw = new Float64Array(H);
+  for (let h = 0; h < H; h++) hw[h] = Math.pow(0.84, h);
+  for (let c = 0; c < nC; c++) for (let h = 0; h < H; h++) { const k = Math.round(cand[c] * (h + 1) / binHz); posK[c * H + h] = (k >= 1 && k + 1 <= half) ? k : -1; }
+  const win = new Float64Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const re = new Float64Array(N), im = new Float64Array(N), mag = new Float64Array(half + 1), wc = new Float64Array(half + 1), pre = new Float64Array(half + 2);
+  const sal = new Float32Array(nFrames * nC), fmx = new Float32Array(nFrames), rms = new Float32Array(nFrames);
+  const W = 30;
+  for (let f = 0; f < nFrames; f++) {
+    const st = f * hop;
+    let e = 0;
+    for (let i = 0; i < N; i++) { const v = xp[st + i] * win[i]; re[i] = v; im[i] = 0; e += v * v; }
+    rms[f] = Math.sqrt(e / N);
+    fftInPlace(re, im, false);
+    pre[0] = 0;
+    for (let k = 0; k <= half; k++) { mag[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]); pre[k + 1] = pre[k] + mag[k]; }
+    for (let k = 0; k <= half; k++) {
+      const lo = Math.max(0, k - W), hi = Math.min(half, k + W);
+      wc[k] = Math.max(0, mag[k] / ((pre[hi + 1] - pre[lo]) / (hi - lo + 1) + 1e-9) - 1);
+    }
+    let mx = 0; const base = f * nC;
+    for (let c = 0; c < nC; c++) {
+      let s = 0;
+      for (let h = 0; h < H; h++) {
+        const k = posK[c * H + h]; if (k < 0) break;
+        const v = Math.max(wc[k - 1], wc[k], wc[k + 1]);
+        s += v * hw[h];
+      }
+      sal[base + c] = s; if (s > mx) mx = s;
+    }
+    fmx[f] = mx;
+    if (o.onProgress && f % 100 === 0) o.onProgress(f / nFrames);
+    if (o.yieldFn && f % 40 === 0) await o.yieldFn();
+  }
+  // 너무 조용한 프레임은 무성 처리
+  const sr = Array.from(rms).sort((a, b) => a - b), r95 = sr[Math.floor(sr.length * 0.95)] || 0;
+  const gate = 0.03 * r95;
+  const loud = [];
+  for (let f = 0; f < nFrames; f++) { if (rms[f] < gate) { sal.fill(0, f * nC, (f + 1) * nC); fmx[f] = 0; } else loud.push(fmx[f]); }
+  loud.sort((a, b) => a - b);
+  const S0 = o.floor == null ? 7 : o.floor;                       // 잡음만 있을 때의 살리언스(약 4~5.5)보다 위
+  const ref = Math.max(loud.length ? loud[Math.floor(loud.length * 0.9)] : 0, 20);
+  if (!loud.length || !(ref > S0)) return { f0: new Float32Array(nFrames), hop: hopSec };
+  const zOf = v => Math.min(1, Math.max(0, (v - S0) / (ref - S0)));
+
+  // 비터비: 상태 0..nC-1 = 음높이 후보, nC = 무성
+  const U = nC, S1 = nC + 1;
+  const K = 1, costU = K * (1 - tau), lam = 0.04 * K, J = 0.7 * K, mu = 0.25 * K;
+  const back = new Int16Array(nFrames * S1);
+  let prev = new Float32Array(S1), cur = new Float32Array(S1), a = new Float32Array(nC), sidx = new Int32Array(nC);
+  for (let c = 0; c < nC; c++) prev[c] = K * (1 - zOf(sal[c]));
+  prev[U] = costU;
+  for (let f = 1; f < nFrames; f++) {
+    let anyV = Infinity, anyI = 0;
+    for (let c = 0; c < nC; c++) if (prev[c] < anyV) { anyV = prev[c]; anyI = c; }
+    for (let c = 0; c < nC; c++) { a[c] = prev[c]; sidx[c] = c; }
+    for (let c = 1; c < nC; c++) if (a[c - 1] + lam < a[c]) { a[c] = a[c - 1] + lam; sidx[c] = sidx[c - 1]; }
+    for (let c = nC - 2; c >= 0; c--) if (a[c + 1] + lam < a[c]) { a[c] = a[c + 1] + lam; sidx[c] = sidx[c + 1]; }
+    const bo = f * S1, so = f * nC;
+    for (let c = 0; c < nC; c++) {
+      let v = a[c], s = sidx[c];
+      if (anyV + J < v) { v = anyV + J; s = anyI; }
+      if (prev[U] + mu < v) { v = prev[U] + mu; s = U; }
+      cur[c] = v + K * (1 - zOf(sal[so + c])); back[bo + c] = s;
+    }
+    if (prev[U] <= anyV + mu) { cur[U] = prev[U] + costU; back[bo + U] = U; } else { cur[U] = anyV + mu + costU; back[bo + U] = anyI; }
+    const t = prev; prev = cur; cur = t;
+  }
+  let st = U, bv = prev[U];
+  for (let c = 0; c < nC; c++) if (prev[c] < bv) { bv = prev[c]; st = c; }
+  const path = new Int32Array(nFrames);
+  for (let f = nFrames - 1; f >= 0; f--) { path[f] = st; if (f > 0) st = back[f * S1 + st]; }
+  const f0 = new Float32Array(nFrames);
+  for (let f = 0; f < nFrames; f++) {
+    const c = path[f]; if (c === U) continue;
+    let d = 0;
+    if (c > 0 && c < nC - 1) {                  // 후보 사이 값 보간 (20센트보다 정밀하게)
+      const l = sal[f * nC + c - 1], m = sal[f * nC + c], r = sal[f * nC + c + 1], den = l - 2 * m + r;
+      if (den < 0) d = Math.max(-0.5, Math.min(0.5, 0.5 * (l - r) / den));
+    }
+    f0[f] = cand[c] * Math.pow(2, d * stepC / 1200);
+  }
+  return { f0, hop: hopSec };
+}
+
+// ---- 보이스뱅크 정리: 매끄럽게 / 음높이 맞추기 / 크기(dB) 맞추기 ----
+function cleanF0(f0) {
+  const n = f0.length, out = Float32Array.from(f0);
+  // 1) 2프레임 이하로 끊어진 유성 조각 제거
+  for (let i = 0; i < n;) {
+    if (!(out[i] > 0)) { i++; continue; }
+    let j = i; while (j < n && out[j] > 0) j++;
+    if (j - i <= 2) for (let k = i; k < j; k++) out[k] = 0;
+    i = j;
+  }
+  // 2) 3프레임 이하의 무성 틈은 보간
+  for (let i = 0; i < n;) {
+    if (out[i] > 0) { i++; continue; }
+    let j = i; while (j < n && !(out[j] > 0)) j++;
+    if (i > 0 && j < n && j - i <= 3) {
+      const a = Math.log(out[i - 1]), b = Math.log(out[j]);
+      for (let k = i; k < j; k++) out[k] = Math.exp(a + (b - a) * (k - i + 1) / (j - i + 1));
+    }
+    i = j;
+  }
+  // 3) 5점 중앙값 (유성 프레임끼리만)
+  const src = Float32Array.from(out);
+  for (let i = 0; i < n; i++) {
+    if (!(src[i] > 0)) continue;
+    const w = []; for (let k = Math.max(0, i - 2); k <= Math.min(n - 1, i + 2); k++) if (src[k] > 0) w.push(src[k]);
+    out[i] = median(w);
+  }
+  return out;
+}
+// 부호화된 배열(n x M)을 시간/주파수 방향으로 이동 평균과 섞는다
+function smoothCoded(c, n, M, s, freq) {
+  if (!(s > 0)) return Float32Array.from(c);
+  const t = new Float32Array(c.length), out = new Float32Array(c.length), tw = [1, 2, 3, 2, 1];
+  for (let i = 0; i < n; i++) for (let j = 0; j < M; j++) {
+    let a = 0, b = 0;
+    for (let d = -2; d <= 2; d++) { const k = Math.max(0, Math.min(n - 1, i + d)); a += c[k * M + j] * tw[d + 2]; b += tw[d + 2]; }
+    t[i * M + j] = c[i * M + j] * (1 - s) + (a / b) * s;
+  }
+  if (!freq) return t;
+  for (let i = 0; i < n; i++) for (let j = 0; j < M; j++) {
+    const l = t[i * M + Math.max(0, j - 1)], r = t[i * M + Math.min(M - 1, j + 1)];
+    out[i * M + j] = t[i * M + j] * (1 - s) + (l + 2 * t[i * M + j] + r) / 4 * s;
+  }
+  return out;
+}
+// o: {smooth, apReduce, pitchMatch, pitchFlatten, targetHz, level, maxPeak}  (모두 0~1, targetHz 는 Hz 또는 0=자동)
+function normalizeUnits(units, o) {
+  const isBreath = u => /^息/.test(u.label);
+  const voiced = units.filter(u => u.medF0 > 0 && !isBreath(u));
+  const target = o.targetHz > 0 ? o.targetHz : (voiced.length ? median(voiced.map(u => u.medF0)) : 0);
+  const tgtLevel = voiced.length ? median(voiced.map(u => u.levelDb)) : 0;
+  const lnAp = (o.apReduce || 0) * Math.log(0.05);
+  const out = units.map(u => {
+    const v = Object.assign({}, u);
+    let f0 = u.f0;
+    if (o.smooth > 0) f0 = cleanF0(f0);
+    if (u.medF0 > 0 && !isBreath(u) && target > 0 && (o.pitchMatch > 0 || o.pitchFlatten > 0)) {
+      const shift = 12 * Math.log2(target / u.medF0) * (o.pitchMatch || 0), fl = o.pitchFlatten || 0;
+      f0 = Float32Array.from(f0);
+      for (let i = 0; i < f0.length; i++) if (f0[i] > 0) f0[i] = u.medF0 * Math.pow(2, (shift + 12 * Math.log2(f0[i] / u.medF0) * (1 - fl)) / 12);
+      const vv = []; for (const x of f0) if (x > 0) vv.push(x);
+      v.medF0 = vv.length ? median(vv) : u.medF0;
+    } else f0 = Float32Array.from(f0);
+    v.f0 = f0;
+    v.spc = smoothCoded(u.spc, u.n, MEL_SP, o.smooth || 0, true);
+    v.apc = smoothCoded(u.apc, u.n, MEL_AP, o.smooth || 0, false);
+    if (lnAp) for (let i = 0; i < v.apc.length; i++) v.apc[i] += lnAp;
+    if (!isBreath(u) && (o.level || 0) > 0 && u.levelDb > -100) {
+      const g = (tgtLevel - u.levelDb) * o.level;
+      v.peak = u.peak * Math.pow(10, g / 20); v.levelDb = u.levelDb + g;
+    }
+    return v;
+  });
+  const cap = o.maxPeak || 0.95;
+  let mp = 0; for (const u of out) if (!isBreath(u) && u.peak > mp) mp = u.peak;
+  if (mp > cap) { const k = cap / mp; for (const u of out) if (!isBreath(u)) { u.peak *= k; if (u.levelDb > -100) u.levelDb += 20 * Math.log10(k); } }
+  return out;
+}
+function unitSpread(units) {
+  const v = units.filter(u => u.medF0 > 0 && !/^息/.test(u.label));
+  if (v.length < 2) return { pitch: 0, level: 0 };
+  const std = a => { const m = a.reduce((s, x) => s + x, 0) / a.length; return Math.sqrt(a.reduce((s, x) => s + (x - m) * (x - m), 0) / a.length); };
+  const mp = median(v.map(u => u.medF0));
+  return { pitch: std(v.map(u => 12 * Math.log2(u.medF0 / mp))), level: std(v.map(u => u.levelDb)) };
+}
+// ---- 반주(인스트루멘탈)를 이용해 원곡에서 보컬만 남기기 ----
+// a[i] ≈ g * b[i + lag] 가 되는 lag(샘플)를 찾는다. 반환 {lag, conf}
+function findLag(a, b, maxLag) {
+  // 양쪽으로 ±maxLag 만큼 밀어 볼 수 있게, 비교 구간(segLen)은 maxLag 를 뺀 길이 안에서 잡는다
+  let segLen = Math.min(24 * 16000, Math.max(16000, a.length - 2 * maxLag));
+  if (segLen > a.length) segLen = a.length;
+  const lo = maxLag, hi = a.length - segLen - maxLag;
+  const aStart = hi >= lo ? Math.max(lo, Math.min(hi, Math.floor(a.length * 0.25))) : Math.max(0, Math.floor((a.length - segLen) / 2));
+  const bStart = Math.max(0, aStart - maxLag), bEnd = Math.min(b.length, aStart + segLen + maxLag);
+  const wide = bEnd - bStart;
+  if (wide < segLen / 2) return { lag: 0, conf: 0 };
+  let n = 1; while (n < segLen + wide) n <<= 1;
+  const ar = new Float64Array(n), ai = new Float64Array(n), br = new Float64Array(n), bi = new Float64Array(n);
+  for (let i = 0; i < segLen; i++) ar[i] = a[aStart + i];
+  for (let i = 0; i < wide; i++) br[i] = b[bStart + i];
+  fftInPlace(ar, ai, false); fftInPlace(br, bi, false);
+  for (let i = 0; i < n; i++) {                   // conj(A) * B
+    const xr = ar[i] * br[i] + ai[i] * bi[i], xi = ar[i] * bi[i] - ai[i] * br[i];
+    ar[i] = xr; ai[i] = xi;
+  }
+  fftInPlace(ar, ai, true);
+  const pre = new Float64Array(wide + 1);
+  for (let i = 0; i < wide; i++) pre[i + 1] = pre[i] + b[bStart + i] * b[bStart + i];
+  let best = -Infinity, bk = 0; const vals = [];
+  for (let k = 0; k + segLen <= wide; k++) {
+    const e = pre[k + segLen] - pre[k];
+    const r = e > 1e-9 ? ar[k] / Math.sqrt(e) : 0;
+    vals.push(Math.abs(r));
+    if (r > best) { best = r; bk = k; }
+  }
+  const sorted = vals.slice().sort((x, y) => x - y), medv = sorted[sorted.length >> 1] || 1e-9;
+  let ea = 0; for (let i = 0; i < segLen; i++) ea += a[aStart + i] * a[aStart + i];
+  return { lag: bStart + bk - aStart, conf: best / (medv + 1e-12), rho: ea > 0 ? best / Math.sqrt(ea) : 0 };   // rho: 상관계수 (같은 반주면 0.3~0.9)
+}
+// orig 에서 inst 를 뺀 나머지(보컬 중심)를 돌려준다. 블록마다 크기를 맞춰서 뺀다.
+function removeInstrumental(orig, inst, o) {
+  o = o || {};
+  const fsr = o.fs || 16000, maxLag = Math.round((o.maxLagSec || 3) * fsr);
+  const { lag, conf, rho } = findLag(orig, inst, maxLag);
+  const at = i => { const j = i + lag; return j >= 0 && j < inst.length ? inst[j] : 0; };
+  const B = Math.round(0.5 * fsr), nb = Math.ceil(orig.length / B), gains = new Float64Array(nb);
+  for (let k = 0; k < nb; k++) {
+    let sab = 0, sbb = 0;
+    for (let i = k * B; i < Math.min(orig.length, (k + 1) * B); i++) { const bv = at(i); sab += orig[i] * bv; sbb += bv * bv; }
+    gains[k] = sbb > 1e-9 ? Math.max(0.2, Math.min(3, sab / sbb)) : 0;
+  }
+  const sm = new Float64Array(nb);
+  for (let k = 0; k < nb; k++) { const w = []; for (let d = -4; d <= 4; d++) { const j = k + d; if (j >= 0 && j < nb && gains[j] > 0) w.push(gains[j]); } sm[k] = w.length ? median(w) : 0; }
+  const res = new Float32Array(orig.length);
+  let eo = 0, er = 0;
+  for (let i = 0; i < orig.length; i++) {
+    res[i] = orig[i] - sm[Math.min(nb - 1, Math.floor(i / B))] * at(i);
+    eo += orig[i] * orig[i]; er += res[i] * res[i];
+  }
+  return { res, lag, conf, rho, reductionDb: 10 * Math.log10((eo + 1e-12) / (er + 1e-12)) };
 }
 // ===== STUDIO-PURE-END =====
 
@@ -1352,8 +1705,26 @@ function unitFlags(units) {
   c.pitch.forEach(o => bad.add(o.label)); c.level.forEach(o => bad.add(o.label));
   return { c, bad };
 }
+// 음색 정리 설정을 읽어서 정리된 음절 목록을 만든다 (원본은 그대로 둔다)
+function readNorm() {
+  const g = id => (+$(id).value || 0) / 100;
+  return { smooth: g('bnSmooth'), apReduce: g('bnAp'), pitchMatch: g('bnPitch'), pitchFlatten: g('bnFlat'), level: g('bnLevel'), targetHz: +$('bnHz').value || 0, maxPeak: 0.95 };
+}
+function curUnits() {
+  const raw = [...bank.values()];
+  return raw.length && $('bnOn').checked ? normalizeUnits(raw, readNorm()) : raw;
+}
+[['bnSmooth', 'v_bnSmooth'], ['bnAp', 'v_bnAp'], ['bnPitch', 'v_bnPitch'], ['bnFlat', 'v_bnFlat'], ['bnLevel', 'v_bnLevel']].forEach(([id, v]) => {
+  const el = $(id), upd = () => { $(v).textContent = el.value + '%'; };
+  el.addEventListener('input', upd); upd();
+  el.addEventListener('change', () => updateSummary());
+});
+$('bnOn').addEventListener('change', () => updateSummary());
+$('bnHz').addEventListener('change', () => updateSummary());
+
 function updateSummary() {
-  const units = [...bank.values()];
+  const rawUnits = [...bank.values()];
+  const units = curUnits();
   const box = $('bUnits'); box.innerHTML = '';
   if (!units.length) { $('bSummary').textContent = '아직 처리한 음절이 없습니다.'; $('bWarn').textContent = ''; return; }
   const { c, bad } = unitFlags(units);
@@ -1369,6 +1740,10 @@ function updateSummary() {
   $('bSummary').textContent = '음절 ' + units.length + '개 (대본 ' + total + '개 중), 파일 ' +
     bFiles.filter(e => e.status === 'ok').length + '/' + bFiles.length + '개 완료, 예상 크기 약 ' + mb.toFixed(1) +
     'MB, 기준 음높이 약 ' + c.gp.toFixed(0) + 'Hz';
+  const sp0 = unitSpread(rawUnits), sp1 = unitSpread(units);
+  $('bnStat').textContent = $('bnOn').checked
+    ? '음높이 편차 ±' + sp0.pitch.toFixed(2) + ' → ±' + sp1.pitch.toFixed(2) + '반음, 크기 편차 ±' + sp0.level.toFixed(1) + ' → ±' + sp1.level.toFixed(1) + 'dB'
+    : '음색 정리를 끄면 원본 그대로 저장됩니다. (음높이 편차 ±' + sp0.pitch.toFixed(2) + '반음, 크기 편차 ±' + sp0.level.toFixed(1) + 'dB)';
   const w = [];
   if (c.pitch.length) w.push('음높이가 다른 음절: ' + c.pitch.map(o => o.label + '(' + (o.semis > 0 ? '+' : '') + o.semis.toFixed(1) + '반음)').join(', '));
   if (c.level.length) w.push('소리 크기가 다른 음절: ' + c.level.map(o => o.label + '(' + (o.db > 0 ? '+' : '') + o.db.toFixed(0) + 'dB)').join(', '));
@@ -1436,7 +1811,7 @@ $('bStart').addEventListener('click', guard(async () => {
 $('bCancel').addEventListener('click', () => { bCancel = true; });
 
 $('bSave').addEventListener('click', guard(() => {
-  const units = [...bank.values()];
+  const units = curUnits();
   if (!units.length) { msg('저장할 음절이 없습니다.'); return; }
   const name = ($('bname').value.trim() || 'voicebank').replace(/[^\w\-가-힣]/g, '_');
   const bytes = packBank({ name, lang: 'ja', fs: units[0].fs, framePeriod: units[0].framePeriod, M: MEL_SP, B: MEL_AP }, units);
@@ -1448,16 +1823,18 @@ $('bSave').addEventListener('click', guard(() => {
 }));
 
 // ---------- 작곡 (스튜디오) ----------
-const KEY_W = 38, RULER_H = 20, ROW_H = 16;
+const KEY_W = 38, RULER_H = 20;
+let ROW_H = 20;
 const TRACK_COLORS = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#a855f7'];
+const GUIDE_COLOR = '#f59e0b';
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const S = {
   bank: null, tracks: [], sel: 0, selNote: null, mode: 'scroll',
   bpm: 120, measures: 16, grid: 0.25, ppb: 40, minMidi: 36, maxMidi: 84,
   songOffset: 0, accompShift: 0, accOrig: null, accBuf: null, guideBuf: null, guide: null,
-  vp: Object.assign({}, DEF), cache: new Map(), unitCache: new Map(),
+  vp: Object.assign({}, DEF), cache: new Map(), unitCache: new Map(), undo: [],
   startBeat: 0, playBeat: 0, playing: false, srcs: [], raf: 0, playCtx0: 0, playFrom: 0, playEnd: 0,
-  vw: 0, vh: 0, dpr: 1, drag: null, saveTimer: 0
+  vw: 0, vh: 0, dpr: 1, drag: null, saveTimer: 0, inited: false
 };
 const noteName = m => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 const totalBeats = () => S.measures * 4;
@@ -1476,6 +1853,23 @@ function scheduleSave() {
 }
 function markDirty(t) { if (t) t.dirty = true; else S.tracks.forEach(x => x.dirty = true); scheduleSave(); drawRoll(); }
 
+// ---------- 되돌리기 ----------
+function snapshotTracks() { return JSON.stringify(S.tracks.map(t => ({ notes: t.notes, pts: t.pts }))); }
+function pushUndo() {
+  const s = snapshotTracks();
+  if (S.undo.length && S.undo[S.undo.length - 1] === s) return;
+  S.undo.push(s); if (S.undo.length > 40) S.undo.shift();
+}
+function touchUndo(d) { if (!d.u) { d.u = true; pushUndo(); } }
+function undo() {
+  const s = S.undo.pop();
+  if (!s) { msg('되돌릴 내용이 없습니다.'); return; }
+  const arr = JSON.parse(s);
+  S.tracks.forEach((t, i) => { if (arr[i]) { t.notes = arr[i].notes; t.pts = arr[i].pts; t.dirty = true; } });
+  S.selNote = null; refreshNotePanel(); scheduleSave(); drawRoll();
+}
+$('sUndo').addEventListener('click', undo);
+
 // ---------- 좌표 ----------
 const scrollX = () => $('rollWrap').scrollLeft, scrollY = () => $('rollWrap').scrollTop;
 const beatToX = b => KEY_W + b * S.ppb - scrollX();
@@ -1486,12 +1880,17 @@ function snap(b, mode) {
   const q = b / S.grid;
   return (mode === 'floor' ? Math.floor(q + 1e-9) : mode === 'ceil' ? Math.ceil(q - 1e-9) : Math.round(q)) * S.grid;
 }
+function noteGeom(n) {
+  const x = beatToX(n.start), w = n.dur * S.ppb, yc = pitchToYc(n.pitch);
+  let by = yc - ROW_H / 2 - 11; if (by < RULER_H + 8) by = yc + ROW_H / 2 + 11;
+  return { x, w, yc, hx: x + w, hy: yc, bx: Math.max(x, KEY_W) + 12, by };
+}
 
 function layoutRoll() {
   const wrap = $('rollWrap'), cv = $('roll');
   const w = wrap.clientWidth, h = wrap.clientHeight;
   if (!w || !h) return;
-  S.ppb = Math.max(12, Math.min(160, S.ppb, Math.floor(20000 / totalBeats())));
+  S.ppb = Math.max(0.5, Math.min(160, S.ppb));
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   cv.style.width = w + 'px'; cv.style.height = h + 'px';
@@ -1499,7 +1898,22 @@ function layoutRoll() {
   const sp = $('rollSpacer');
   sp.style.width = (KEY_W + totalBeats() * S.ppb) + 'px';
   sp.style.height = (RULER_H + (S.maxMidi - S.minMidi + 1) * ROW_H) + 'px';
+  if (!S.inited) { S.inited = true; wrap.scrollTop = Math.max(0, RULER_H + (S.maxMidi - 72) * ROW_H - 40); }
   drawRoll();
+}
+function zoomFit() {
+  const wrap = $('rollWrap');
+  S.ppb = Math.max(0.5, (wrap.clientWidth - KEY_W - 4) / totalBeats());
+  wrap.scrollLeft = 0; layoutRoll();
+}
+// 곡 길이에 맞춰 마디 수를 늘린다
+function fitTimeline() {
+  let dur = 0;
+  if (S.accBuf) dur = Math.max(dur, S.accBuf.duration);
+  if (S.guideBuf) dur = Math.max(dur, S.guideBuf.duration);
+  if (!dur) return;
+  const m = fitMeasures(dur, S.songOffset, S.bpm);
+  if (m > S.measures) { S.measures = m; $('sMeasures').value = m; layoutRoll(); scheduleSave(); }
 }
 
 function drawRoll() {
@@ -1510,9 +1924,9 @@ function drawRoll() {
   const W = S.vw, H = S.vh;
   const css = getComputedStyle(document.documentElement);
   const cs = n => (css.getPropertyValue(n) || '').trim();
-  const fg = cs('--fg') || '#222', line = cs('--line') || '#ccc', card = cs('--card') || '#eee', bg = cs('--bg') || '#fff', sub = cs('--sub') || '#777';
+  const fg = cs('--fg') || '#222', line = cs('--line') || '#ccc', card = cs('--card') || '#eee', bg = cs('--bg') || '#fff';
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  g.textBaseline = 'middle';
+  g.textBaseline = 'middle'; g.textAlign = 'left';
   // 가로줄 (음높이)
   for (let m = S.minMidi; m <= S.maxMidi; m++) {
     const y = pitchToYc(m) - ROW_H / 2;
@@ -1529,15 +1943,15 @@ function drawRoll() {
     g.fillStyle = isBar ? fg : line; g.globalAlpha = isBar ? 0.5 : (isBeat ? 0.8 : 0.35);
     g.fillRect(x, RULER_H, 1, H - RULER_H); g.globalAlpha = 1;
   }
-  // 원곡 가이드 (회색)
+  // 원곡 가이드 (주황색)
   if (S.guide) {
-    g.fillStyle = sub; g.globalAlpha = 0.35;
+    g.fillStyle = GUIDE_COLOR; g.globalAlpha = 0.55;
     for (const sg of S.guide.notes) {
       const xa = Math.max(KEY_W, beatToX(beatOf(sg.t0 + S.songOffset))), xb = beatToX(beatOf(sg.t1 + S.songOffset));
       if (xb < KEY_W || xa > W) continue;
-      g.fillRect(xa, pitchToYc(sg.midi + S.accompShift) - ROW_H * 0.3, Math.max(2, xb - xa), ROW_H * 0.6);
+      g.fillRect(xa, pitchToYc(sg.midi + S.accompShift) - ROW_H * 0.35, Math.max(2, xb - xa), ROW_H * 0.7);
     }
-    g.globalAlpha = 0.8; g.strokeStyle = sub; g.lineWidth = 1; g.beginPath();
+    g.globalAlpha = 0.95; g.strokeStyle = GUIDE_COLOR; g.lineWidth = 2; g.beginPath();
     let pen = false;
     for (let i = 0; i < S.guide.cT.length; i++) {
       const x = beatToX(beatOf(S.guide.cT[i] + S.songOffset));
@@ -1562,7 +1976,7 @@ function drawRoll() {
       g.fillStyle = t.color; g.fillRect(x0, y, ww, ROW_H - 2);
       if (active && n === S.selNote) { g.strokeStyle = fg; g.lineWidth = 2; g.strokeRect(x0 + 1, y + 1, Math.max(1, ww - 2), ROW_H - 4); }
       if (w > 14) {
-        g.fillStyle = '#fff'; g.font = '11px system-ui,sans-serif';
+        g.fillStyle = '#fff'; g.font = '12px system-ui,sans-serif';
         const lab = parseLyric(n.lyric);
         g.fillText(HAN_OF[lab] || n.lyric || '·', x0 + 3, y + ROW_H / 2);
       }
@@ -1573,7 +1987,7 @@ function drawRoll() {
   const tr = curTrack();
   if (tr && tr.pts.length) {
     const all = tr.notes.slice().sort((a, b) => a.start - b.start), gl = 0.06 * S.bpm / 60;
-    g.strokeStyle = fg; g.lineWidth = 2; g.beginPath();
+    g.strokeStyle = fg; g.lineWidth = 3; g.beginPath();
     let last = null;
     for (const p of tr.pts) {
       const x = beatToX(p.t);
@@ -1584,6 +1998,17 @@ function drawRoll() {
       last = p;
     }
     g.stroke();
+  }
+  // 선택한 노트: 길이 손잡이와 삭제 버튼
+  if (tr && S.mode === 'note' && S.selNote && tr.notes.includes(S.selNote)) {
+    const q = noteGeom(S.selNote);
+    if (q.hx > KEY_W && q.hx < W + 20) {
+      g.fillStyle = fg; g.beginPath(); g.arc(q.hx, q.hy, 10, 0, 6.2832); g.fill();
+      g.strokeStyle = bg; g.lineWidth = 2; g.stroke();
+      g.fillStyle = bg; g.fillRect(q.hx - 1, q.hy - 4, 2, 8);
+    }
+    g.fillStyle = '#ef4444'; g.beginPath(); g.arc(q.bx, q.by, 11, 0, 6.2832); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 15px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('×', q.bx, q.by + 1); g.textAlign = 'left';
   }
   // 재생 위치 / 시작 위치
   const px = beatToX(S.playing ? S.playBeat : S.startBeat);
@@ -1600,38 +2025,62 @@ function drawRoll() {
   for (let m = S.minMidi; m <= S.maxMidi; m++) {
     const y = pitchToYc(m) - ROW_H / 2;
     if (y > H || y + ROW_H < RULER_H) continue;
-    g.fillStyle = [1, 3, 6, 8, 10].includes(m % 12) ? fg : card; g.globalAlpha = [1, 3, 6, 8, 10].includes(m % 12) ? 0.8 : 1;
+    const black = [1, 3, 6, 8, 10].includes(m % 12);
+    g.fillStyle = black ? fg : card; g.globalAlpha = black ? 0.8 : 1;
     g.fillRect(0, y, KEY_W - 1, ROW_H - 1); g.globalAlpha = 1;
     if (m % 12 === 0) { g.fillStyle = fg; g.font = '10px system-ui,sans-serif'; g.fillText('C' + (Math.floor(m / 12) - 1), 4, y + ROW_H / 2); }
   }
   g.fillStyle = card; g.fillRect(0, 0, KEY_W, RULER_H);
   const bb = S.playing ? S.playBeat : S.startBeat;
-  $('sPos').textContent = Math.floor(bb / 4) + 1 + '마디 ' + (Math.floor(bb % 4) + 1) + '박';
+  $('sPos').textContent = (Math.floor(bb / 4) + 1) + '마디 ' + (Math.floor(bb % 4) + 1) + '박';
 }
 $('rollWrap').addEventListener('scroll', drawRoll);
 window.addEventListener('resize', () => { if (!$('tabStudio').hidden) layoutRoll(); });
 
-// ---------- 터치 / 마우스 편집 ----------
+// ---------- 편집 모드 ----------
 function setMode(m) {
   S.mode = m;
-  [['sModeScroll', 'scroll'], ['sModeNote', 'note'], ['sModePitch', 'pitch'], ['sModeErase', 'erase']].forEach(([id, k]) => $(id).classList.toggle('primary', k === m));
+  [['sModeScroll', 'scroll'], ['sModeNote', 'note'], ['sModeDel', 'del'], ['sModePitch', 'pitch'], ['sModeErase', 'erase']].forEach(([id, k]) => $(id).classList.toggle('primary', k === m));
   $('roll').style.touchAction = m === 'scroll' ? 'pan-x pan-y' : 'none';
-  const hints = { scroll: '화면을 밀어서 이동합니다.', note: '빈 곳을 누르면 노트가 생기고(드래그하면 길이 조절), 노트를 누르면 선택, 끌면 이동, 오른쪽 끝을 끌면 길이가 바뀝니다. 맨 위 눈금자를 누르면 재생 시작 위치가 정해집니다.',
-    pitch: '노트 위를 손가락으로 따라 그리면 피치선이 만들어집니다.', erase: '지울 피치선 위를 손가락으로 문지르세요.' };
+  const hints = {
+    scroll: '화면을 밀어서 이동합니다. 편집하려면 다른 모드를 누르세요.',
+    note: '빈 곳을 누르면 노트가 생기고, 누른 채 오른쪽으로 끌면 길이가 정해집니다. 노트를 누르면 선택되어 ⚫ 손잡이(길이 조절)와 ❌ 버튼(삭제)이 나타납니다. 노트 몸통을 끌면 이동합니다. 맨 위 눈금자를 누르면 재생 시작 위치가 정해집니다.',
+    del: '지울 노트를 누르거나 손가락으로 문지르세요. 노트가 없는 곳의 주황색 원곡 가이드 음표도 지워집니다.',
+    pitch: '노트를 선택하고 아래 "비브라토 / 스쿱 / 폴" 버튼을 쓰면 편해요. 직접 그리려면 노트 위를 손가락으로 따라 그리세요. 그린 뒤에는 자동으로 매끄럽게 다듬어집니다.',
+    erase: '지울 피치선 위를 손가락으로 문지르세요.'
+  };
   $('sModeHint').textContent = hints[m];
+  drawRoll();
 }
 function evPos(e) { const r = $('roll').getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 
-function paintPitch(beat, pf) {
-  const tr = curTrack(), d = S.drag;
+function paintPitch(beat, pf, d) {
+  const tr = curTrack();
   const all = tr.notes.slice().sort((a, b) => a.start - b.start);
   if (!all.length || beat < 0) return;
   if (!all.some(n => beat >= n.start - 0.25 && beat < n.start + n.dur + 0.25)) { d.last = null; return; }
+  touchUndo(d);
   const base = pitchAt(all, beat, 0.06 * S.bpm / 60);
   const off = Math.max(-12, Math.min(12, pf - base));
   if (d.last && Math.abs(beat - d.last.t) < 1) setOffsetRange(tr.pts, d.last.t, beat, d.last.off, off, 1 / 32);
   else setOffsetRange(tr.pts, beat, beat, off, off, 1 / 32);
   d.last = { t: beat, off };
+  d.lo = d.lo == null ? beat : Math.min(d.lo, beat); d.hi = d.hi == null ? beat : Math.max(d.hi, beat);
+}
+function delAt(beat, pf, d) {
+  const tr = curTrack();
+  const hit = tr ? noteNear(tr.notes, beat, pf, 0.95) : null;
+  if (hit) { touchUndo(d); tr.notes.splice(tr.notes.indexOf(hit), 1); if (S.selNote === hit) S.selNote = null; d.changed = true; return; }
+  if (S.guide) {
+    const tsec = secOf(beat) - S.songOffset;
+    const i = S.guide.notes.findIndex(q => tsec >= q.t0 - 0.03 && tsec <= q.t1 + 0.03 && Math.abs(q.midi + S.accompShift - pf) < 0.95);
+    if (i >= 0) S.guide.notes.splice(i, 1);
+  }
+}
+function deleteSelected() {
+  const tr = curTrack(), n = S.selNote;
+  if (!tr || !n || !tr.notes.includes(n)) { msg('노트를 먼저 선택하세요.'); return; }
+  pushUndo(); tr.notes.splice(tr.notes.indexOf(n), 1); S.selNote = null; markDirty(tr); refreshNotePanel();
 }
 
 $('roll').addEventListener('pointerdown', e => {
@@ -1645,38 +2094,49 @@ $('roll').addEventListener('pointerdown', e => {
   try { $('roll').setPointerCapture(e.pointerId); } catch (_) {}
   const beat = xToBeat(x), pf = yToPitchF(y), pitch = Math.round(pf);
   if (S.mode === 'note') {
-    const hit = noteAt(tr.notes, beat, pitch);
+    const sel = S.selNote && tr.notes.includes(S.selNote) ? S.selNote : null;
+    if (sel) {
+      const q = noteGeom(sel);
+      if (Math.hypot(x - q.bx, y - q.by) <= 18) { deleteSelected(); return; }
+      if (Math.hypot(x - q.hx, y - q.hy) <= 22) { S.drag = { type: 'resize', n: sel }; return; }
+    }
+    const hit = noteNear(tr.notes, beat, pf, 0.95);
     if (hit) {
       S.selNote = hit;
       const endX = beatToX(hit.start + hit.dur);
-      S.drag = Math.abs(x - endX) <= 12 ? { type: 'resize', n: hit } : { type: 'move', n: hit, db: beat - hit.start, dp: pf - hit.pitch };
+      S.drag = Math.abs(x - endX) <= 14 ? { type: 'resize', n: hit } : { type: 'move', n: hit, db: beat - hit.start, dp: pf - hit.pitch };
     } else {
+      pushUndo();
       const n = { start: Math.max(0, snap(beat, 'floor')), dur: S.grid, pitch: clampPitch(pitch), lyric: $('sDefLyric').value.trim() };
-      tr.notes.push(n); S.selNote = n; S.drag = { type: 'new', n };
+      tr.notes.push(n); S.selNote = n; S.drag = { type: 'new', n, u: true };
     }
     refreshNotePanel();
-  } else if (S.mode === 'pitch') { S.drag = { type: 'pitch', last: null }; paintPitch(beat, pf); }
-  else if (S.mode === 'erase') { S.drag = { type: 'erase', last: beat }; eraseRange(tr.pts, beat - 0.06, beat + 0.06); }
+  } else if (S.mode === 'pitch') { S.drag = { type: 'pitch', last: null }; paintPitch(beat, pf, S.drag); }
+  else if (S.mode === 'erase') { S.drag = { type: 'erase', last: beat }; touchUndo(S.drag); eraseRange(tr.pts, beat - 0.06, beat + 0.06); }
+  else if (S.mode === 'del') { S.drag = { type: 'del' }; delAt(beat, pf, S.drag); }
   drawRoll();
 });
 $('roll').addEventListener('pointermove', e => {
   const d = S.drag; if (!d) return;
   const tr = curTrack(), { x, y } = evPos(e), beat = xToBeat(x), pf = yToPitchF(y);
   if (d.type === 'new') d.n.dur = Math.max(S.grid, snap(beat - d.n.start, 'ceil'));
-  else if (d.type === 'resize') d.n.dur = Math.max(S.grid, snap(beat - d.n.start, 'round'));
-  else if (d.type === 'move') { d.n.start = Math.max(0, snap(beat - d.db, 'round')); d.n.pitch = clampPitch(Math.round(pf - d.dp)); }
-  else if (d.type === 'pitch') paintPitch(beat, pf);
+  else if (d.type === 'resize') { touchUndo(d); d.n.dur = Math.max(S.grid, snap(beat - d.n.start, 'round')); }
+  else if (d.type === 'move') { touchUndo(d); d.n.start = Math.max(0, snap(beat - d.db, 'round')); d.n.pitch = clampPitch(Math.round(pf - d.dp)); }
+  else if (d.type === 'pitch') paintPitch(beat, pf, d);
   else if (d.type === 'erase') { eraseRange(tr.pts, Math.min(d.last, beat) - 0.06, Math.max(d.last, beat) + 0.06); d.last = beat; }
+  else if (d.type === 'del') delAt(beat, pf, d);
   drawRoll();
 });
 function endDrag() {
   const d = S.drag; S.drag = null;
-  if (d) { markDirty(curTrack()); refreshNotePanel(); }
+  if (!d) return;
+  const tr = curTrack();
+  if (d.type === 'pitch' && d.lo != null && d.hi > d.lo) smoothOffsets(tr.pts, d.lo - 0.01, d.hi + 0.01, 2);
+  markDirty(tr); refreshNotePanel();
 }
 $('roll').addEventListener('pointerup', endDrag);
 $('roll').addEventListener('pointercancel', endDrag);
-
-['sModeScroll:scroll', 'sModeNote:note', 'sModePitch:pitch', 'sModeErase:erase'].forEach(s => { const [id, m] = s.split(':'); $(id).addEventListener('click', () => setMode(m)); });
+[['sModeScroll', 'scroll'], ['sModeNote', 'note'], ['sModeDel', 'del'], ['sModePitch', 'pitch'], ['sModeErase', 'erase']].forEach(([id, m]) => $(id).addEventListener('click', () => setMode(m)));
 
 // ---------- 트랙 ----------
 function renderTrackBar() {
@@ -1696,13 +2156,13 @@ function renderTrackBar() {
 }
 $('sTrackAdd').addEventListener('click', () => {
   if (S.tracks.length >= 6) { msg('트랙은 최대 6개까지 만들 수 있습니다.'); return; }
-  S.tracks.push(newTrack('트랙 ' + (S.tracks.length + 1))); S.sel = S.tracks.length - 1; S.selNote = null;
+  S.tracks.push(newTrack('트랙 ' + (S.tracks.length + 1))); S.sel = S.tracks.length - 1; S.selNote = null; S.undo = [];
   renderTrackBar(); refreshNotePanel(); scheduleSave(); drawRoll();
 });
 $('sTrackDel').addEventListener('click', () => {
   if (S.tracks.length <= 1) { msg('트랙이 하나뿐이라 지울 수 없습니다. 노트를 지우세요.'); return; }
   if (!confirm('선택한 트랙(' + curTrack().name + ')을 지울까요?')) return;
-  S.tracks.splice(S.sel, 1); S.sel = Math.max(0, S.sel - 1); S.selNote = null;
+  S.tracks.splice(S.sel, 1); S.sel = Math.max(0, S.sel - 1); S.selNote = null; S.undo = [];
   renderTrackBar(); refreshNotePanel(); scheduleSave(); drawRoll();
 });
 $('sTrackRename').addEventListener('click', () => {
@@ -1711,12 +2171,20 @@ $('sTrackRename').addEventListener('click', () => {
 });
 
 // ---------- 템포, 격자, 확대 ----------
-$('sBpm').addEventListener('change', () => { S.bpm = Math.max(30, Math.min(300, +$('sBpm').value || 120)); $('sBpm').value = S.bpm; markDirty(); });
-$('sMeasures').addEventListener('change', () => { S.measures = Math.max(1, Math.min(128, Math.round(+$('sMeasures').value || 16))); $('sMeasures').value = S.measures; layoutRoll(); scheduleSave(); });
+$('sBpm').addEventListener('change', () => { S.bpm = Math.max(30, Math.min(300, +$('sBpm').value || 120)); $('sBpm').value = S.bpm; fitTimeline(); markDirty(); });
+$('sMeasures').addEventListener('change', () => { S.measures = Math.max(1, Math.min(200, Math.round(+$('sMeasures').value || 16))); $('sMeasures').value = S.measures; layoutRoll(); scheduleSave(); });
 $('sGrid').addEventListener('change', () => { S.grid = +$('sGrid').value; scheduleSave(); drawRoll(); });
-$('sZoomIn').addEventListener('click', () => { S.ppb = Math.min(160, S.ppb * 1.25); layoutRoll(); });
-$('sZoomOut').addEventListener('click', () => { S.ppb = Math.max(12, S.ppb / 1.25); layoutRoll(); });
-$('sOffset').addEventListener('change', () => { S.songOffset = +$('sOffset').value || 0; scheduleSave(); drawRoll(); });
+$('sZoomIn').addEventListener('click', () => { S.ppb = Math.min(160, S.ppb * 1.3); layoutRoll(); });
+$('sZoomOut').addEventListener('click', () => { S.ppb = Math.max(0.5, S.ppb / 1.3); layoutRoll(); });
+$('sFit').addEventListener('click', zoomFit);
+function rowZoom(d) {
+  const cp = yToPitchF(S.vh / 2);
+  ROW_H = Math.max(12, Math.min(44, ROW_H + d)); layoutRoll();
+  $('rollWrap').scrollTop = Math.max(0, RULER_H + (S.maxMidi - cp) * ROW_H + ROW_H / 2 - S.vh / 2);
+}
+$('sRowIn').addEventListener('click', () => rowZoom(4));
+$('sRowOut').addEventListener('click', () => rowZoom(-4));
+$('sOffset').addEventListener('change', () => { S.songOffset = +$('sOffset').value || 0; fitTimeline(); scheduleSave(); drawRoll(); });
 
 // ---------- 노트 / 가사 편집 ----------
 function updateLyricHint() {
@@ -1727,11 +2195,11 @@ function updateLyricHint() {
 }
 function refreshNotePanel() {
   const n = S.selNote;
-  $('sNoteInfo').textContent = n ? '선택한 노트: ' + noteName(n.pitch) + ', ' + n.dur + '박 길이' : '선택한 노트가 없습니다. 노트 모드에서 화면을 눌러 노트를 만드세요.';
+  $('sNoteInfo').textContent = n ? '선택한 노트: ' + noteName(n.pitch) + ', ' + n.dur + '박 길이' : '선택한 노트가 없습니다. 노트 모드에서 노트를 누르세요.';
   $('sLyric').value = n ? n.lyric : '';
   updateLyricHint();
 }
-function setLyric(n, text) { n.lyric = text; markDirty(curTrack()); updateLyricHint(); }
+function setLyric(n, text) { pushUndo(); n.lyric = text; markDirty(curTrack()); updateLyricHint(); }
 function selectNextNote() {
   const tr = curTrack(); if (!tr || !S.selNote) return;
   const sorted = tr.notes.slice().sort((a, b) => a.start - b.start), i = sorted.indexOf(S.selNote);
@@ -1745,18 +2213,25 @@ function ensureVisible(n) {
 }
 $('sLyricApply').addEventListener('click', () => { if (!S.selNote) { msg('노트를 먼저 선택하세요.'); return; } setLyric(S.selNote, $('sLyric').value.trim()); });
 $('sLyric').addEventListener('keydown', e => { if (e.key === 'Enter' && S.selNote) { setLyric(S.selNote, $('sLyric').value.trim()); selectNextNote(); } });
-$('sNoteDel').addEventListener('click', () => {
-  const tr = curTrack(); if (!tr || !S.selNote) { msg('노트를 먼저 선택하세요.'); return; }
-  tr.notes.splice(tr.notes.indexOf(S.selNote), 1); S.selNote = null; markDirty(tr); refreshNotePanel();
-});
-[['sNoteUp', 1], ['sNoteDown', -1], ['sNoteUp12', 12], ['sNoteDown12', -12]].forEach(([id, d]) => $(id).addEventListener('click', () => {
-  if (!S.selNote) { msg('노트를 먼저 선택하세요.'); return; }
-  S.selNote.pitch = clampPitch(S.selNote.pitch + d); markDirty(curTrack()); refreshNotePanel();
-}));
+
+// 선택한 노트를 바꾸는 버튼들
+function withSel(fn) {
+  const tr = curTrack(), n = S.selNote;
+  if (!tr || !n || !tr.notes.includes(n)) { msg('노트를 먼저 선택하세요. (노트 모드에서 노트를 누르세요)'); return; }
+  pushUndo(); fn(tr, n); markDirty(tr); refreshNotePanel();
+}
+$('sNoteDel').addEventListener('click', deleteSelected);
+$('sNoteDup').addEventListener('click', () => withSel((tr, n) => { const c = Object.assign({}, n, { start: n.start + n.dur }); tr.notes.push(c); S.selNote = c; ensureVisible(c); }));
+$('sLenDown').addEventListener('click', () => withSel((tr, n) => { n.dur = Math.max(S.grid, n.dur - S.grid); }));
+$('sLenUp').addEventListener('click', () => withSel((tr, n) => { n.dur += S.grid; }));
+[['sNoteUp', 1], ['sNoteDown', -1], ['sNoteUp12', 12], ['sNoteDown12', -12]].forEach(([id, d]) => $(id).addEventListener('click', () => withSel((tr, n) => { n.pitch = clampPitch(n.pitch + d); })));
+[['sPVib', 'vibrato'], ['sPScoop', 'scoop'], ['sPFall', 'fall'], ['sPClear', 'clear']].forEach(([id, type]) => $(id).addEventListener('click', () => withSel((tr, n) => { applyPitchPreset(tr.pts, n, type, +$('sPitchAmt').value, S.bpm); })));
+
 $('sBulkApply').addEventListener('click', () => {
   const tr = curTrack(); if (!tr) return;
   const toks = $('sBulk').value.trim().split(/\s+/).filter(Boolean);
   if (!toks.length) { msg('가사를 입력하세요. 음절은 띄어쓰기로 구분합니다 (예: 아 이 우 에 오).'); return; }
+  pushUndo();
   const sorted = tr.notes.slice().sort((a, b) => a.start - b.start);
   let i = S.selNote ? sorted.indexOf(S.selNote) : 0; if (i < 0) i = 0;
   const bad = []; let used = 0;
@@ -1792,7 +2267,7 @@ $('sBankFile').addEventListener('change', guard(async e => {
   setBank(meta, units);
 }));
 $('sBankUse').addEventListener('click', guard(() => {
-  const us = [...bank.values()];
+  const us = curUnits();
   if (!us.length) { msg('보이스뱅크 만들기 탭에서 만든 음절이 없습니다. 거기서 먼저 처리하거나, .vbank 파일을 선택하세요.'); return; }
   setBank({ name: ($('bname').value.trim() || '방금 만든 뱅크'), fs: us[0].fs, framePeriod: us[0].framePeriod, M: MEL_SP, B: MEL_AP }, us);
 }));
@@ -1930,7 +2405,6 @@ function fileInfo() {
   $('sFileInfo').textContent = '반주: ' + (S.accOrig ? S.accOrig.duration.toFixed(0) + '초' + (S.accompShift ? ', 키 ' + (S.accompShift > 0 ? '+' : '') + S.accompShift : '') : '없음') +
     ' / 원곡: ' + (S.guideBuf ? S.guideBuf.duration.toFixed(0) + '초' + (S.guide ? ', 음표 후보 ' + S.guide.notes.length + '개' : ', 아직 분석 전') : '없음');
 }
-// 반주를 target 반음만큼 키 변환 (moveNotes: 노트도 같이 이동)
 async function applyAccShift(target, moveNotes) {
   const delta = target - S.accompShift;
   if (S.accOrig) {
@@ -1948,7 +2422,7 @@ async function applyAccShift(target, moveNotes) {
       S.accBuf = nb;
     }
   }
-  if (moveNotes && delta) S.tracks.forEach(t => t.notes.forEach(n => { n.pitch = clampPitch(n.pitch + delta); }));
+  if (moveNotes && delta) { pushUndo(); S.tracks.forEach(t => t.notes.forEach(n => { n.pitch = clampPitch(n.pitch + delta); })); }
   S.accompShift = target;
   $('sKey').value = target; $('v_sKey').textContent = (target > 0 ? '+' : '') + target;
   fileInfo(); markDirty();
@@ -1966,39 +2440,63 @@ $('sAcc').addEventListener('change', guard(async e => {
   msg('반주를 불러오는 중...');
   S.accOrig = await decodeFile(f); S.accBuf = S.accOrig;
   if (S.accompShift !== 0) { const t = S.accompShift; S.accompShift = 0; await applyAccShift(t, false); }
-  fileInfo(); drawRoll(); msg('반주를 불러왔습니다.');
+  fitTimeline(); fileInfo(); drawRoll(); msg('반주를 불러왔습니다.');
 }));
 $('sGuide').addEventListener('change', guard(async e => {
   const f = e.target.files[0]; if (!f) return;
   msg('원곡을 불러오는 중...');
   S.guideBuf = await decodeFile(f); S.guide = null;
-  fileInfo(); drawRoll(); msg('원곡을 불러왔습니다. "원곡에서 음높이 추출"을 눌러 주세요.');
+  fitTimeline(); fileInfo(); drawRoll(); msg('원곡을 불러왔습니다. "원곡에서 음높이 추출"을 눌러 주세요.');
 }));
+$('sGuideTau').addEventListener('input', () => { $('v_sGuideTau').textContent = $('sGuideTau').value + '%'; });
+
 $('sGuideRun').addEventListener('click', guard(async () => {
-  if (!M) { msg('WORLD 엔진이 아직 없습니다.'); return; }
   if (!S.guideBuf) { msg('먼저 원곡 파일을 선택하세요.'); return; }
-  const rate = 16000;
+  const method = $('sGuideMethod').value, useInst = $('sGuideUseInst').checked && !!S.accOrig;
+  if (method === 'world' && !M) { msg('WORLD 엔진이 아직 없습니다.'); return; }
+  const rate = 16000, fmin = +$('sGmin').value, fmax = +$('sGmax').value, tau = +$('sGuideTau').value / 100;
   msg('원곡 준비 중...'); await tick();
-  const x16 = await resampleMono(S.guideBuf, rate);
-  const { plan, totalF } = chunkPlan(x16.length, rate, 8, 0.5);
-  const f0all = new Float64Array(totalF), fmin = +$('sGmin').value, fmax = +$('sGmax').value;
-  for (let k = 0; k < plan.length; k++) {
-    const p = plan[k];
-    msg('음높이 분석 중... ' + (k + 1) + '/' + plan.length); await tick();
-    const a = worldAnalyze(Float64Array.from(x16.subarray(p.s, p.e)), rate, 5.0, fmin, fmax);
-    for (let g = p.keepFrom; g < p.keepTo; g++) { const i = g - p.startFrame; f0all[g] = i < a.n ? a.f0[i] : 0; }
+  let x = await resampleMono(S.guideBuf, rate), info = '';
+  if (useInst) {
+    msg('반주와 맞추는 중...'); await tick();
+    const inst = await resampleMono(S.accOrig, rate);
+    const r = removeInstrumental(x, inst, { fs: rate, maxLagSec: 3 });
+    x = r.res;
+    info = '반주를 빼서 보컬을 남겼습니다 (어긋남 ' + (r.lag / rate * 1000).toFixed(0) + 'ms, 일치도 ' + r.rho.toFixed(2) + '). ' +
+      (r.rho < 0.15 ? '일치도가 낮습니다. 반주가 원곡과 같은 곡의 보컬 없는 버전이 아닌 것 같습니다. 이 경우 "반주로 보컬 분리"를 끄고 다시 해 보세요. ' : '');
   }
-  const notes = segmentPitch(f0all, 0.005);
-  const nC = Math.floor(totalF / 5), cT = new Float32Array(nC), cM = new Float32Array(nC);
-  for (let i = 0; i < nC; i++) { cT[i] = i * 5 * 0.005; const f = f0all[i * 5]; cM[i] = f > 0 ? hzToMidi(f) : NaN; }
+  let f0, hop, notes;
+  if (method === 'melody') {
+    const r = await extractMelody(x, rate, { fmin, fmax, tau, yieldFn: yieldUI, onProgress: p => msg('음높이 분석 중... ' + Math.round(p * 100) + '%') });
+    f0 = r.f0; hop = r.hop;
+    notes = segmentPitch(f0, hop, { devMax: 3, gapMax: 2, minLen: 0.05 });
+  } else {
+    const { plan, totalF } = chunkPlan(x.length, rate, 8, 0.5);
+    f0 = new Float64Array(totalF); hop = 0.005;
+    for (let k = 0; k < plan.length; k++) {
+      const p = plan[k];
+      msg('음높이 분석 중... ' + (k + 1) + '/' + plan.length); await tick();
+      const a = worldAnalyze(Float64Array.from(x.subarray(p.s, p.e)), rate, 5.0, fmin, fmax);
+      for (let g = p.keepFrom; g < p.keepTo; g++) { const i = g - p.startFrame; f0[g] = i < a.n ? a.f0[i] : 0; }
+    }
+    notes = segmentPitch(f0, hop);
+  }
+  const stp = Math.max(1, Math.round(0.025 / hop)), nC = Math.floor(f0.length / stp), cT = new Float32Array(nC), cM = new Float32Array(nC);
+  let voiced = 0;
+  for (let i = 0; i < f0.length; i++) if (f0[i] > 0) voiced++;
+  for (let i = 0; i < nC; i++) { cT[i] = i * stp * hop; const f = f0[i * stp]; cM[i] = f > 0 ? hzToMidi(f) : NaN; }
   S.guide = { notes, cT, cM };
-  fileInfo(); drawRoll();
-  msg('원곡에서 음표 후보 ' + notes.length + '개를 찾았습니다. 회색으로 표시됩니다. 반주와 섞인 곡은 틀린 곳이 있을 수 있으니 노트 모드에서 고쳐 주세요.');
+  fitTimeline(); fileInfo(); zoomFit(); drawRoll();
+  const mids = notes.map(q => q.midi);
+  msg(info + '목소리가 있는 구간 ' + Math.round(100 * voiced / Math.max(1, f0.length)) + '%, 음표 후보 ' + notes.length + '개' +
+    (mids.length ? ' (음역 ' + noteName(Math.round(Math.min(...mids))) + '~' + noteName(Math.round(Math.max(...mids))) + ')' : '') +
+    '. 주황색으로 표시됩니다. 틀린 음표는 "노트 지우개" 모드로 지울 수 있고, 위치가 어긋나면 반주 시작 위치와 BPM을 맞춰 주세요.');
 }));
 $('sGuideCopy').addEventListener('click', guard(() => {
   const tr = curTrack();
   if (!tr) { msg('먼저 트랙을 추가하세요.'); return; }
   if (!S.guide) { msg('먼저 원곡에서 음높이를 추출하세요.'); return; }
+  pushUndo();
   let prevEnd = 0, added = 0;
   const lyric = $('sDefLyric').value.trim();
   for (const sg of S.guide.notes) {
@@ -2010,7 +2508,7 @@ $('sGuideCopy').addEventListener('click', guard(() => {
     prevEnd = en; added++;
   }
   markDirty(tr); refreshNotePanel();
-  msg(added + '개 노트를 "' + tr.name + '"에 만들었습니다. 가사는 기본 가사로 채워져 있으니 일괄 입력으로 바꾸세요.');
+  msg(added + '개 노트를 "' + tr.name + '"에 만들었습니다. 가사는 기본 가사로 채워져 있으니 일괄 입력으로 바꾸세요. 잘못 만들어졌다면 "되돌리기"를 누르세요.');
 }));
 
 // ---------- 프로젝트 저장 / 불러오기 ----------
@@ -2025,7 +2523,7 @@ function syncControls() {
 }
 async function applyProject(p) {
   S.bpm = p.bpm; S.measures = p.measures; S.grid = p.grid; S.songOffset = p.songOffset;
-  S.tracks = p.tracks.length ? p.tracks : [newTrack('트랙 1')]; S.sel = 0; S.selNote = null;
+  S.tracks = p.tracks.length ? p.tracks : [newTrack('트랙 1')]; S.sel = 0; S.selNote = null; S.undo = [];
   if (p.vp) { const vp = Object.assign({}, DEF); SL.forEach(s => { if (typeof p.vp[s.id] === 'number') vp[s.id] = p.vp[s.id]; }); S.vp = vp; }
   S.cache.clear();
   if (S.accOrig && p.accompShift !== S.accompShift) await applyAccShift(p.accompShift, false); else S.accompShift = p.accompShift;
@@ -2055,7 +2553,7 @@ $('sNewProj').addEventListener('click', guard(async () => {
       if (p.vp) { const vp = Object.assign({}, DEF); SL.forEach(s => { if (typeof p.vp[s.id] === 'number') vp[s.id] = p.vp[s.id]; }); S.vp = vp; }
     }
   } catch (_) {}
-  if (!localStorage.getItem('vb_studio')) { try { S.vp = Object.assign({}, DEF); } catch (_) {} }
+  $('v_sGuideTau').textContent = $('sGuideTau').value + '%';
   syncControls(); renderTrackBar(); refreshNotePanel(); fileInfo(); setMode('scroll');
 })();
 </script>
