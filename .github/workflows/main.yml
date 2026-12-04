@@ -38,8 +38,11 @@ jobs:
             -sEXPORTED_FUNCTIONS=_malloc,_free,_world_f0_length,_world_fft_size,_world_analyze,_world_synthesize \
             -sEXPORTED_RUNTIME_METHODS=HEAPF64
 
-      - name: Copy page
-        run: cp index.html site/index.html
+      - name: Copy pages and voicebanks
+        run: |
+          cp index.html site/index.html
+          cp maker.html site/maker.html
+          if [ -d voicebanks ]; then cp -r voicebanks site/voicebanks; fi
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
