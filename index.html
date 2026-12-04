@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>보이스뱅크 조정 도구</title>
+<title>보컬 합성 스튜디오</title>
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--sub:#666;--card:#f4f4f6;--line:#d8d8de;--acc:#4f46e5;--accfg:#fff;--warn:#b45309}
 @media (prefers-color-scheme:dark){
@@ -35,161 +35,29 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
 #roll{position:sticky;left:0;top:0;display:block}
 #rollSpacer{position:absolute;left:0;top:0;pointer-events:none}
 #sPicker button{padding:6px 9px;margin:2px}
+.bank{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.bank button{margin-top:6px}
 </style>
 </head>
 <body>
-<h1>보이스뱅크 조정 도구</h1>
-
+<h1>보컬 합성 스튜디오</h1>
 <div class="card">
   <div id="engine" class="sub">엔진 확인 중...</div>
   <div id="msg" class="sub"></div>
 </div>
 
-<div class="row" style="margin-bottom:12px">
-  <button class="primary" id="tabBtnTune">조정 도구</button>
-  <button id="tabBtnBuild">보이스뱅크 만들기</button>
-  <button id="tabBtnStudio">작곡</button>
-</div>
-
-<div id="tabTune">
-<div class="card">
-  <h2>1. 녹음 파일 불러오기, 음절 나누기</h2>
-  <input type="file" id="file" accept="audio/*">
-  <div class="slider" style="margin-top:10px">
-    <div class="top"><span>잡음 제거 강도 (선택)</span><span id="v_dn"></span></div>
-    <input type="range" id="dn" min="0" max="100" step="5" value="0">
-    <div class="sub">음절 사이 조용한 구간(0.5초 이상)에서 잡음을 자동으로 학습해서 뺍니다. 40~70%부터 들어 보세요. 너무 세면 물속에서 나는 소리가 됩니다.</div>
-  </div>
-  <button class="primary" id="btnDn">잡음 제거 적용</button>
-  <button id="btnAllRaw">원본 전체 듣기</button>
-  <button id="btnAllDn">정리본 전체 듣기</button>
-  <button id="btnStop">정지</button>
-  <button id="btnDnWav">정리본 WAV 저장</button>
-  <div class="sub" style="margin-top:8px">대본 순서대로 음절 이름을 적어 주세요 (띄어쓰기로 구분)</div>
-  <input type="text" id="labels" value="あ い う え お">
-  <div class="slider" style="margin-top:8px">
-    <div class="top"><span>검출 감도 (작을수록 작은 소리도 잡음)</span><span id="v_thr"></span></div>
-    <input type="range" id="thr" min="-50" max="-15" step="1" value="-30">
-  </div>
-  <div class="slider">
-    <div class="top"><span>같은 음절로 묶는 최대 간격(ms)</span><span id="v_gap"></span></div>
-    <input type="range" id="gap" min="100" max="600" step="10" value="250">
-  </div>
-  <div class="slider">
-    <div class="top"><span>이보다 짧은 소리는 무시(ms)</span><span id="v_len"></span></div>
-    <input type="range" id="minlen" min="60" max="400" step="10" value="120">
-  </div>
-  <button class="primary" id="btnSplit">구획 나누기</button>
-  <button id="btnOrig">선택 음절 듣기</button>
-  <div id="splitInfo" class="sub"></div>
-  <canvas id="wave"></canvas>
-  <div id="chips" style="margin-top:6px"></div>
-  <div class="sub">파형이나 아래 버튼을 눌러 음절을 선택하세요.</div>
-</div>
-
-<div class="card">
-  <h2>2. WORLD 분석, 변조</h2>
-  <div class="row">
-    <label class="sub">최저 음높이(Hz)<input type="number" id="floor" value="71" min="40" max="200"></label>
-    <label class="sub">최고 음높이(Hz)<input type="number" id="ceil" value="800" min="200" max="1200"></label>
-  </div>
-  <button class="primary" id="btnAnalyze">선택 음절 분석</button>
-  <div id="anInfo" class="sub"></div>
-  <div id="sliders" style="margin-top:10px"></div>
-  <label class="sub"><input type="checkbox" id="auto"> 슬라이더를 놓으면 자동 재생</label><br>
-  <button class="primary" id="btnProc">변조 재생</button>
-  <button id="btnOrig2">변조 전 듣기</button>
-  <button id="btnDl">변조 WAV 저장</button>
-  <button id="btnReset">슬라이더 초기화</button>
-</div>
-
-<div class="card">
-  <h2>3. 프리셋</h2>
-  <div class="row">
-    <input type="text" id="pname" placeholder="프리셋 이름">
-    <button id="btnSave" style="flex:0 0 auto">저장</button>
-  </div>
-  <div class="row">
-    <select id="plist"></select>
-    <button id="btnLoad" style="flex:0 0 auto">불러오기</button>
-  </div>
-  <button id="btnCopy">현재 값 JSON 복사</button>
-  <textarea id="pjson" rows="3" readonly></textarea>
-</div>
-
-</div>
-
-<div id="tabBuild" hidden>
+<div id="tabStudio">
   <div class="card">
-    <h2>보이스뱅크 만들기</h2>
-    <div class="sub">녹음 파일을 한꺼번에 선택하면 음절을 자동으로 나누고 WORLD로 분석해서 하나의 보이스뱅크 파일로 묶습니다. 파일 이름이 번호로 시작하면 대본 줄과 자동으로 맞춰집니다 (예: 02_ka.wav는 대본의 2번째 줄 か행). 처리하는 동안에는 새로고침하지 마세요.</div>
-    <input type="file" id="bfiles" accept="audio/*" multiple style="margin-top:8px">
-    <div class="sub" style="margin-top:8px">뱅크 이름</div>
-    <input type="text" id="bname" value="my-voice-ja">
-    <div class="slider" style="margin-top:10px">
-      <div class="top"><span>잡음 제거 강도</span><span id="v_bdn"></span></div>
-      <input type="range" id="bdn" min="0" max="100" step="5" value="40">
-    </div>
-    <div class="row">
-      <label class="sub">최저 음높이(Hz)<input type="number" id="bfloor" value="71" min="40" max="200"></label>
-      <label class="sub">최고 음높이(Hz)<input type="number" id="bceil" value="800" min="200" max="1200"></label>
-    </div>
-    <button class="primary" id="bStart">처리 시작 (실패한 파일은 다시 처리)</button>
-    <button id="bCancel">중단</button>
-    <div id="bProg" class="sub"></div>
-    <div id="bFiles"></div>
-  </div>
-  <div class="card">
-    <h2>음색 정리 (선택)</h2>
-    <div class="sub">처리가 끝난 음절들을 한꺼번에 다듬습니다. 원본 분석 결과는 그대로 두고, 미리듣기와 저장에만 적용되니 슬라이더를 바꿔 가며 들어 보세요.</div>
-    <label class="sub"><input type="checkbox" id="bnOn" checked> 음색 정리 적용</label>
-    <div class="slider" style="margin-top:8px">
-      <div class="top"><span>목소리 매끄럽게 (떨림·거친 부분 줄이기)</span><span id="v_bnSmooth"></span></div>
-      <input type="range" id="bnSmooth" min="0" max="100" step="5" value="40">
-    </div>
-    <div class="slider">
-      <div class="top"><span>숨소리·거친 소리 줄이기</span><span id="v_bnAp"></span></div>
-      <input type="range" id="bnAp" min="0" max="100" step="5" value="0">
-    </div>
-    <div class="slider">
-      <div class="top"><span>음높이를 같은 높이로 맞추기</span><span id="v_bnPitch"></span></div>
-      <input type="range" id="bnPitch" min="0" max="100" step="5" value="100">
-    </div>
-    <div class="slider">
-      <div class="top"><span>한 음절 안의 음정 흔들림 줄이기</span><span id="v_bnFlat"></span></div>
-      <input type="range" id="bnFlat" min="0" max="100" step="5" value="70">
-    </div>
-    <div class="slider">
-      <div class="top"><span>크기(dB) 맞추기</span><span id="v_bnLevel"></span></div>
-      <input type="range" id="bnLevel" min="0" max="100" step="5" value="100">
-    </div>
-    <label class="sub">기준 음높이(Hz, 비우면 자동)<input type="number" id="bnHz" placeholder="자동" min="60" max="800"></label>
-    <div id="bnStat" class="sub" style="margin-top:6px"></div>
-  </div>
-
-  <div class="card">
-    <h2>결과 확인</h2>
-    <div id="bSummary" class="sub">아직 처리한 음절이 없습니다.</div>
-    <div id="bWarn" class="sub warn" style="white-space:pre-wrap"></div>
-    <label class="sub"><input type="checkbox" id="bApply" checked> 조정 도구의 변조값을 적용해서 듣기</label>
-    <div id="bUnits" style="margin-top:6px"></div>
-    <div class="sub">음절을 누르면 저장된 데이터로 다시 합성해서 들려줍니다. 주황색 음절은 음높이나 크기가 다른 것입니다.</div>
-    <button class="primary" id="bSave">보이스뱅크 저장 (.vbank)</button>
-  </div>
-</div>
-
-<div id="tabStudio" hidden>
-  <div class="card">
-    <h2>1. 보이스뱅크, 음색</h2>
-    <button class="primary" id="sBankUse">방금 만든 보이스뱅크 사용</button>
-    <div class="sub" style="margin-top:6px">또는 저장해 둔 .vbank 파일을 선택하세요</div>
-    <input type="file" id="sBankFile">
-    <div id="sBankInfo" class="sub">보이스뱅크가 없습니다.</div>
-    <div class="sub" style="margin-top:8px">음색 프리셋 (조정 도구에서 정한 값, JSON)</div>
-    <textarea id="sVp" rows="2"></textarea>
-    <button id="sVpApply">음색 적용</button>
-    <button id="sVpTune">조정 도구 슬라이더 값 가져오기</button>
-    <div class="sub">음높이 이동과 음정 평탄화 값은 작곡에서는 노트가 음높이를 정하므로 무시됩니다.</div>
+    <h2>보이스뱅크</h2>
+    <div id="bankList" class="sub">보이스뱅크 목록을 불러오는 중...</div>
+    <div id="sBankInfo" class="sub">보이스뱅크를 고르면 내려받아 사용합니다. 한 번 받으면 다음부터는 저장된 것을 바로 씁니다.</div>
+    <div id="bankProg" class="sub"></div>
+    <details style="margin-top:8px"><summary class="sub">고급: 음색 조절 (JSON)</summary>
+      <textarea id="sVp" rows="2"></textarea>
+      <button id="sVpApply">음색 적용</button>
+      <button id="sVpDefault">보이스뱅크 기본 음색으로</button>
+    </details>
+    <button id="bankClear" style="margin-top:8px">내려받은 보이스뱅크 지우기</button>
   </div>
 
   <div class="card">
@@ -294,7 +162,46 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
   </div>
 
   <div class="card">
-    <h2>5. 저장, 내보내기</h2>
+    <h2>5. 음량, 강세 (선택한 노트)</h2>
+    <div class="sub">노트 안에서 크게(또는 작게) 낼 구간을 고르고 세기를 정하세요. 구간은 노트 길이를 100%로 본 위치이고, 피아노롤의 노트 안에 밝은 띠(작게 하면 어두운 띠)로 표시됩니다. 노트는 노트 모드에서 눌러서 고르세요.</div>
+    <div class="slider" style="margin-top:8px">
+      <div class="top"><span>노트 전체 음량</span><span id="v_sNoteVol"></span></div>
+      <input type="range" id="sNoteVol" min="0" max="200" step="5" value="100">
+    </div>
+    <div class="slider">
+      <div class="top"><span>강세 구간 시작</span><span id="v_sAccS"></span></div>
+      <input type="range" id="sAccS" min="0" max="100" step="1" value="20">
+    </div>
+    <div class="slider">
+      <div class="top"><span>강세 구간 끝</span><span id="v_sAccE"></span></div>
+      <input type="range" id="sAccE" min="0" max="100" step="1" value="60">
+    </div>
+    <div class="slider">
+      <div class="top"><span>강세 세기 (+ 크게, − 작게)</span><span id="v_sAccG"></span></div>
+      <input type="range" id="sAccG" min="-90" max="200" step="5" value="0">
+    </div>
+    <button id="sAccHead">앞부분 강조</button><button id="sAccMid">가운데 강조</button>
+    <button id="sAccTail">끝 약하게</button><button id="sAccNone">강세 없음</button>
+    <div style="margin-top:6px"><button class="primary" id="sNotePlay">이 노트만 듣기</button></div>
+  </div>
+
+  <div class="card">
+    <h2>6. 믹서 (EQ, 공간감)</h2>
+    <div class="sub">재생과 내보내기에 모두 적용됩니다. 재생 중에 슬라이더를 움직이면 바로 들립니다. 보컬은 트랙 아래의 "좌우 위치"로 왼쪽/오른쪽에 배치할 수 있습니다.</div>
+    <div class="sub" style="margin-top:10px"><b>보컬 EQ</b> (모든 보컬 트랙에 적용)</div>
+    <div id="mVocalEq"></div>
+    <label class="sub"><input type="checkbox" id="mLowcut"> 보컬 로우컷 (80Hz 아래의 웅웅거림 제거)</label>
+    <div class="sub" style="margin-top:12px"><b>반주 EQ</b></div>
+    <div id="mAccEq"></div>
+    <div class="sub" style="margin-top:12px"><b>보컬 공간감 (리버브)</b></div>
+    <button id="mRvOff">없음</button><button id="mRvRoom">작은 방</button><button id="mRvHall">홀</button><button id="mRvBig">큰 홀</button>
+    <div id="mReverb" style="margin-top:6px"></div>
+    <label class="sub"><input type="checkbox" id="mLimiter"> 소리가 찢어지지 않게 막기 (리미터)</label><br>
+    <button id="mReset">믹서 초기화</button>
+  </div>
+
+  <div class="card">
+    <h2>7. 저장, 내보내기</h2>
     <button class="primary" id="sExport">노래 WAV로 내보내기 (보컬 + 반주)</button>
     <button id="sSaveProj">프로젝트 저장</button>
     <button id="sNewProj">새 프로젝트</button>
@@ -888,6 +795,7 @@ async function renderTrack(o) {
     const key = [label, V, u.pre, hashF0(note.f0), o.vpKey || ''].join('|');
     let y = o.cache && o.cache.get(key);
     if (!y) { y = o.synth(note, u); if (o.cache) { if (o.cache.size > 600) o.cache.clear(); o.cache.set(key, y); } }
+    if (noteHasGain(n)) y = applyNoteGain(y, fsOut, startSec - note.t0, durSec, n.vol, n.acc);   // 캐시된 원본은 건드리지 않고 사본에 적용
     placeNote(buf, y, Math.round(note.t0 * fsOut), st, fsOut);
     if (o.yieldFn) await o.yieldFn();
   }
@@ -1025,9 +933,14 @@ function encodeWavPcm16(chs, fs) {
 // ---- 프로젝트 저장 형식 ----
 function projectToJSON(S) {
   return {
-    version: 1, bpm: S.bpm, measures: S.measures, grid: S.grid, songOffset: S.songOffset, accompShift: S.accompShift, vp: S.vp,
-    tracks: S.tracks.map(t => ({ name: t.name, color: t.color, mute: t.mute, gain: t.gain,
-      notes: t.notes.map(n => ({ start: n.start, dur: n.dur, pitch: n.pitch, lyric: n.lyric })),
+    version: 1, bpm: S.bpm, measures: S.measures, grid: S.grid, songOffset: S.songOffset, accompShift: S.accompShift, vp: S.vp, mix: S.mix || mixDefault(),
+    tracks: S.tracks.map(t => ({ name: t.name, color: t.color, mute: t.mute, gain: t.gain, pan: t.pan || 0,
+      notes: t.notes.map(n => {
+        const o = { start: n.start, dur: n.dur, pitch: n.pitch, lyric: n.lyric };
+        if (n.vol != null && n.vol !== 100) o.vol = n.vol;
+        if (n.acc && n.acc.g) o.acc = { s: n.acc.s, e: n.acc.e, g: n.acc.g };
+        return o;
+      }),
       pts: t.pts.map(p => ({ t: +p.t.toFixed(4), off: +p.off.toFixed(3) })) }))
   };
 }
@@ -1036,10 +949,15 @@ function projectFromJSON(j) {
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   return {
     bpm: Math.max(30, Math.min(300, num(j.bpm, 120))), measures: Math.max(1, Math.min(200, Math.round(num(j.measures, 16)))),
-    grid: num(j.grid, 0.25), songOffset: num(j.songOffset, 0), accompShift: Math.round(num(j.accompShift, 0)), vp: j.vp || null,
+    grid: num(j.grid, 0.25), songOffset: num(j.songOffset, 0), accompShift: Math.round(num(j.accompShift, 0)), vp: j.vp || null, mix: mixFromJSON(j.mix),
     tracks: j.tracks.map((t, i) => ({
-      name: String(t.name || '트랙 ' + (i + 1)), color: t.color || '#6366f1', mute: !!t.mute, gain: num(t.gain, 1), buf: null, dirty: true,
-      notes: (t.notes || []).map(n => ({ start: num(n.start, 0), dur: Math.max(0.0625, num(n.dur, 0.25)), pitch: Math.round(num(n.pitch, 60)), lyric: String(n.lyric || '') })),
+      name: String(t.name || '트랙 ' + (i + 1)), color: t.color || '#6366f1', mute: !!t.mute, gain: num(t.gain, 1), pan: Math.max(-1, Math.min(1, num(t.pan, 0))), buf: null, dirty: true,
+      notes: (t.notes || []).map(n => {
+        const o = { start: num(n.start, 0), dur: Math.max(0.0625, num(n.dur, 0.25)), pitch: Math.round(num(n.pitch, 60)), lyric: String(n.lyric || '') };
+        const vol = Math.max(0, Math.min(200, Math.round(num(n.vol, 100)))); if (vol !== 100) o.vol = vol;
+        const acc = cleanAccent(n.acc); if (acc) o.acc = acc;
+        return o;
+      }),
       pts: (t.pts || []).map(p => ({ t: num(p.t, 0), off: num(p.off, 0) })).sort((a, b) => a.t - b.t)
     }))
   };
@@ -1344,13 +1262,78 @@ function removeInstrumental(orig, inst, o) {
   }
   return { res, lag, conf, rho, reductionDb: 10 * Math.log10((eo + 1e-12) / (er + 1e-12)) };
 }
+// ---- 노트 음량 / 구간 강세 ----
+// acc: {s, e, g}  s,e = 노트 길이에서의 위치(0~1), g = 퍼센트 변화 (+60 = 60% 크게, -50 = 절반으로)
+function cleanAccent(acc) {
+  if (!acc || typeof acc !== 'object') return null;
+  let s = Number(acc.s), e = Number(acc.e), g = Number(acc.g);
+  if (!isFinite(s) || !isFinite(e) || !isFinite(g) || !g) return null;
+  s = Math.max(0, Math.min(1, s)); e = Math.max(0, Math.min(1, e));
+  if (e - s < 0.01) return null;
+  return { s, e, g: Math.max(-90, Math.min(300, Math.round(g))) };
+}
+const noteHasGain = n => (n.vol != null && n.vol !== 100) || !!(n.acc && n.acc.g);
+// y: 음절 소리(자음 시작부터). preSec: 노트 시작 전 자음 길이(초), durSec: 노트 길이(초)
+function applyNoteGain(y, fs, preSec, durSec, vol, acc) {
+  const v = (vol == null ? 100 : vol) / 100;
+  const hasAcc = !!(acc && acc.g && acc.e > acc.s);
+  if (v === 1 && !hasAcc) return y;
+  const out = new Float32Array(y.length);
+  const base = Math.round(preSec * fs), len = Math.max(1, Math.round(durSec * fs));
+  let a = 0, b = 0, ramp = 1, gain = 0;
+  if (hasAcc) { a = base + Math.round(acc.s * len); b = base + Math.round(acc.e * len); ramp = Math.max(1, Math.min(Math.round(0.01 * fs), (b - a) >> 1)); gain = acc.g / 100; }
+  for (let i = 0; i < y.length; i++) {
+    let f = v;
+    if (hasAcc && i >= a && i < b) {
+      let w = 1;
+      if (i < a + ramp) w = 0.5 - 0.5 * Math.cos(Math.PI * (i - a) / ramp);
+      else if (i >= b - ramp) w = 0.5 - 0.5 * Math.cos(Math.PI * (b - 1 - i) / ramp);
+      f = v * Math.max(0, 1 + gain * w);
+    }
+    out[i] = y[i] * f;
+  }
+  return out;
+}
+
+// ---- 믹서: EQ / 공간감(리버브) ----
+const EQ_BANDS = [{ type: 'lowshelf', f: 100, q: 0.7 }, { type: 'peaking', f: 400, q: 1.0 }, { type: 'peaking', f: 3000, q: 1.0 }, { type: 'highshelf', f: 8000, q: 0.7 }];
+const EQ_NAMES = ['저음 (100Hz 아래)', '중저음 (400Hz 근처, 두께감)', '중고음 (3kHz 근처, 또렷함)', '고음 (8kHz 위, 공기감)'];
+const REVERB_PRESETS = {
+  off: { rvMix: 0 }, room: { rvMix: 15, rvTime: 0.6, rvPre: 5, rvDamp: 60 },
+  hall: { rvMix: 25, rvTime: 1.8, rvPre: 20, rvDamp: 50 }, big: { rvMix: 35, rvTime: 3.2, rvPre: 30, rvDamp: 40 }
+};
+function mixDefault() { return { vEq: [0, 0, 0, 0], aEq: [0, 0, 0, 0], lowcut: false, rvMix: 0, rvTime: 1.6, rvPre: 20, rvDamp: 50, limiter: true }; }
+function mixFromJSON(m) {
+  const d = mixDefault();
+  if (!m || typeof m !== 'object') return d;
+  const cl = (v, lo, hi, dv) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dv);
+  const eq = (a, dv) => dv.map((x, i) => (Array.isArray(a) ? cl(a[i], -12, 12, x) : x));
+  return { vEq: eq(m.vEq, d.vEq), aEq: eq(m.aEq, d.aEq), lowcut: !!m.lowcut, rvMix: cl(m.rvMix, 0, 100, d.rvMix), rvTime: cl(m.rvTime, 0.2, 4, d.rvTime),
+    rvPre: cl(m.rvPre, 0, 100, d.rvPre), rvDamp: cl(m.rvDamp, 0, 100, d.rvDamp), limiter: m.limiter === undefined ? d.limiter : !!m.limiter };
+}
+// 잔향 임펄스 응답: 시간이 지날수록 지수로 줄어드는 노이즈 (RT60 = seconds). 왼쪽/오른쪽을 서로 다르게 만들어 넓게 들리게 한다.
+function makeReverbIR(rate, seconds, damp) {
+  const len = Math.max(64, Math.round(seconds * rate)), dampF = Math.max(0, Math.min(1, damp / 100));
+  const mk = seed => {
+    let a = seed >>> 0;
+    const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return (((t ^ (t >>> 14)) >>> 0) / 4294967296) * 2 - 1; };
+    const out = new Float32Array(len); let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / rate, env = Math.pow(10, -3 * t / seconds);
+      const k = 1 - 0.92 * dampF * (1 - Math.exp(-3 * t / seconds));      // 뒤로 갈수록 고음이 먼저 사라진다
+      lp = k * rnd() + (1 - k) * lp;
+      out[i] = lp * env * Math.min(1, t / 0.002);
+    }
+    return out;
+  };
+  return { l: mk(12345), r: mk(67890) };
+}
 // ===== STUDIO-PURE-END =====
 
 
 const $ = id => document.getElementById(id);
 const tick = () => new Promise(r => setTimeout(r, 20));
-let M = null, ctx = null, audio = null, rawAudio = null, fs = 44100;
-let segs = [], sel = -1, an = null, lastProc = null, curSrc = null;
+let M = null, ctx = null;
 
 function msg(t) { $('msg').textContent = t || ''; const s = $('sStatus'); if (s) s.textContent = t || ''; }
 function ensureCtx() {
@@ -1361,18 +1344,17 @@ function guard(fn) {
   return async (...a) => { try { await fn(...a); } catch (e) { msg('오류: ' + (e && e.message ? e.message : e)); console.error(e); } };
 }
 
-// ---------- 엔진 로드 ----------
+// ---------- 소리 엔진 로드 ----------
 (async () => {
   try {
     if (typeof WorldModule !== 'function') throw new Error('world.js 없음');
     M = await WorldModule();
-    $('engine').textContent = '엔진 준비됨 (WORLD)';
+    $('engine').textContent = '소리 엔진 준비됨';
   } catch (e) {
-    $('engine').innerHTML = '<span class="warn">WORLD 엔진(world.js / world.wasm)이 아직 없습니다. 빌드가 끝나면 구획 나누기와 원본 재생은 되지만 분석과 변조는 안 됩니다.</span>';
+    $('engine').innerHTML = '<span class="warn">소리 엔진을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</span>';
   }
 })();
 
-// ---------- 슬라이더 만들기 ----------
 const SL = [
   { id: 'pitch', name: '음높이 이동 (반음)', min: -12, max: 12, step: 1, val: 0, d: '목소리 높낮이. 포먼트는 그대로라 음색이 유지됨' },
   { id: 'formant', name: '포먼트 이동 (배)', min: 0.7, max: 1.4, step: 0.01, val: 1, d: '1보다 크면 가늘고 높은 목소리, 작으면 굵은 목소리. 내 목소리 느낌을 줄일 때' },
@@ -1385,150 +1367,7 @@ const SL = [
 ];
 const DEF = {}; SL.forEach(s => DEF[s.id] = s.val);
 
-function buildSliders() {
-  const box = $('sliders');
-  SL.forEach(s => {
-    const d = document.createElement('div');
-    d.className = 'slider';
-    d.innerHTML = '<div class="top"><span>' + s.name + '</span><span id="v_' + s.id + '"></span></div>' +
-      '<input type="range" id="sl_' + s.id + '" min="' + s.min + '" max="' + s.max + '" step="' + s.step + '" value="' + s.val + '">' +
-      '<div class="sub">' + s.d + '</div>';
-    box.appendChild(d);
-    const el = d.querySelector('input');
-    const upd = () => { $('v_' + s.id).textContent = el.value; };
-    el.addEventListener('input', upd); upd();
-    el.addEventListener('change', () => { if ($('auto').checked) playProc(); });
-  });
-}
-function readParams() { const p = {}; SL.forEach(s => p[s.id] = +$('sl_' + s.id).value); return p; }
-function setParams(p) {
-  SL.forEach(s => {
-    const v = p && p[s.id] != null ? p[s.id] : s.val;
-    $('sl_' + s.id).value = v; $('v_' + s.id).textContent = v;
-  });
-}
-buildSliders();
 
-['thr', 'gap', 'minlen'].forEach(id => {
-  const el = $(id), suffix = id === 'thr' ? ' dB' : ' ms';
-  const upd = () => { $('v_' + (id === 'minlen' ? 'len' : id)).textContent = el.value + suffix; };
-  el.addEventListener('input', upd); upd();
-});
-
-// ---------- 파일 불러오기 ----------
-$('file').addEventListener('change', guard(async e => {
-  const f = e.target.files[0]; if (!f) return;
-  ensureCtx();
-  msg('불러오는 중...');
-  const ab = await f.arrayBuffer();
-  const buf = await new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej));
-  fs = buf.sampleRate;
-  const mono = new Float32Array(buf.length);
-  for (let c = 0; c < buf.numberOfChannels; c++) {
-    const ch = buf.getChannelData(c);
-    for (let i = 0; i < buf.length; i++) mono[i] += ch[i] / buf.numberOfChannels;
-  }
-  audio = mono; rawAudio = mono; segs = []; sel = -1; an = null;
-  msg((buf.duration).toFixed(1) + '초, ' + fs + 'Hz 파일을 불러왔습니다. 잡음이 있으면 잡음 제거를 먼저 적용하고, 구획 나누기를 눌러 주세요.');
-  draw(); renderChips();
-}));
-
-// ---------- 잡음 제거 ----------
-$('dn').addEventListener('input', () => { $('v_dn').textContent = $('dn').value + '%'; });
-$('v_dn').textContent = $('dn').value + '%';
-$('btnDn').addEventListener('click', guard(async () => {
-  if (!rawAudio) { msg('먼저 녹음 파일을 선택하세요.'); return; }
-  const s = +$('dn').value / 100;
-  msg('잡음 제거 중... (파일이 길면 시간이 걸립니다)');
-  await tick();
-  audio = s > 0 ? denoise(rawAudio, fs, s) : rawAudio;
-  an = null; $('anInfo').textContent = '';
-  draw();
-  msg(s > 0 ? '잡음 제거를 적용했습니다 (' + Math.round(s * 100) + '%). 원본/정리본 전체 듣기로 비교해 보세요. 분석은 정리본으로 진행됩니다.' : '원본으로 되돌렸습니다.');
-}));
-$('btnAllRaw').addEventListener('click', guard(() => { if (!rawAudio) { msg('먼저 녹음 파일을 선택하세요.'); return; } playArr(rawAudio); }));
-$('btnAllDn').addEventListener('click', guard(() => { if (!audio) { msg('먼저 녹음 파일을 선택하세요.'); return; } playArr(audio); }));
-$('btnStop').addEventListener('click', () => { if (curSrc) { try { curSrc.stop(); } catch (_) {} } });
-$('btnDnWav').addEventListener('click', guard(() => {
-  if (!audio) { msg('먼저 녹음 파일을 선택하세요.'); return; }
-  const blob = new Blob([encodeWav(audio, fs)], { type: 'audio/wav' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'cleaned.wav';
-  document.body.appendChild(a); a.click(); a.remove();
-}));
-
-// ---------- 구획 나누기 ----------
-$('btnSplit').addEventListener('click', guard(async () => {
-  if (!audio) { msg('먼저 녹음 파일을 선택하세요.'); return; }
-  const labels = $('labels').value.trim().split(/\s+/).filter(Boolean);
-  const found = splitSegments(audio, fs, { thrDb: +$('thr').value, minGapMs: +$('gap').value, minLenMs: +$('minlen').value });
-  segs = found.map((sg, i) => ({ s: sg.s, e: sg.e, label: labels[i] || '?' + (i + 1) }));
-  sel = segs.length ? 0 : -1; an = null;
-  const ok = segs.length === labels.length;
-  $('splitInfo').innerHTML = ok
-    ? segs.length + '개 검출 (대본과 개수 일치)'
-    : '<span class="warn">' + segs.length + '개 검출, 대본은 ' + labels.length + '개입니다. 감도나 간격을 조정해 보세요. (너무 많으면 간격을 늘리고, 모자라면 감도를 낮추세요)</span>';
-  draw(); renderChips();
-}));
-
-function renderChips() {
-  const box = $('chips'); box.innerHTML = '';
-  segs.forEach((sg, i) => {
-    const b = document.createElement('button');
-    b.className = 'chip' + (i === sel ? ' sel' : '');
-    b.textContent = sg.label + ' ' + ((sg.e - sg.s) / fs).toFixed(2) + 's';
-    b.onclick = () => select(i);
-    box.appendChild(b);
-  });
-}
-function select(i) { sel = i; an = null; $('anInfo').textContent = ''; draw(); renderChips(); playOrig(); }
-
-function draw() {
-  const cv = $('wave'), dpr = window.devicePixelRatio || 1;
-  const W = Math.max(1, Math.round(cv.clientWidth * dpr)), H = Math.max(1, Math.round(cv.clientHeight * dpr));
-  cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
-  if (!audio) return;
-  segs.forEach((sg, i) => {
-    g.fillStyle = i === sel ? 'rgba(99,102,241,0.40)' : 'rgba(99,102,241,0.15)';
-    g.fillRect(sg.s / audio.length * W, 0, Math.max(1, (sg.e - sg.s) / audio.length * W), H);
-  });
-  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--fg') || '#000';
-  const per = audio.length / W;
-  for (let x = 0; x < W; x++) {
-    let mn = 0, mx = 0;
-    const a = Math.floor(x * per), b = Math.min(audio.length, Math.floor((x + 1) * per));
-    for (let i = a; i < b; i++) { const v = audio[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
-    g.fillRect(x, H / 2 - mx * H / 2, 1, Math.max(1, (mx - mn) * H / 2));
-  }
-}
-$('wave').addEventListener('click', e => {
-  if (!audio) return;
-  const r = $('wave').getBoundingClientRect();
-  const pos = (e.clientX - r.left) / r.width * audio.length;
-  const i = segs.findIndex(sg => pos >= sg.s && pos <= sg.e);
-  if (i >= 0) select(i);
-});
-window.addEventListener('resize', draw);
-
-// ---------- 재생 ----------
-function playArr(arr, rate) {
-  ensureCtx();
-  if (curSrc) { try { curSrc.stop(); } catch (_) {} }
-  const b = ctx.createBuffer(1, arr.length, rate || fs);
-  b.copyToChannel(arr instanceof Float32Array ? arr : Float32Array.from(arr), 0);
-  const s = ctx.createBufferSource();
-  s.buffer = b; s.connect(ctx.destination); s.start(); curSrc = s;
-}
-function playOrig() {
-  if (sel < 0) { msg('먼저 음절을 선택하세요.'); return; }
-  playArr(audio.subarray(segs[sel].s, segs[sel].e));
-}
-$('btnOrig').addEventListener('click', guard(playOrig));
-$('btnOrig2').addEventListener('click', guard(playOrig));
-
-// ---------- 분석 ----------
-// x(Float64Array)를 WORLD 로 분석해서 f0, 스펙트럼(sp), 비주기성(ap)을 돌려준다
 function worldAnalyze(x, fsA, fp, floor, ceil) {
   const n = M._world_f0_length(x.length, fsA, fp);
   const fft = M._world_fft_size(fsA, floor);
@@ -1548,24 +1387,7 @@ function worldAnalyze(x, fsA, fp, floor, ceil) {
   } finally { M._free(px); M._free(pf0); M._free(psp); M._free(pap); }
 }
 
-$('btnAnalyze').addEventListener('click', guard(async () => {
-  if (!M) { msg('WORLD 엔진이 아직 없습니다. 빌드를 먼저 완료해 주세요.'); return; }
-  if (sel < 0) { msg('먼저 음절을 선택하세요.'); return; }
-  const sg = segs[sel];
-  const x = Float64Array.from(audio.subarray(sg.s, sg.e));
-  msg('분석 중... (몇 초 걸릴 수 있습니다)');
-  await tick();
-  an = worldAnalyze(x, fs, 5.0, +$('floor').value, +$('ceil').value);
-  const v = []; for (let i = 0; i < an.n; i++) if (an.f0[i] > 0) v.push(an.f0[i]);
-  v.sort((a, b) => a - b);
-  const med = v.length ? v[v.length >> 1] : 0;
-  $('anInfo').textContent = '분석 완료: ' + an.n + '프레임, 중앙 음높이 약 ' + med.toFixed(0) + 'Hz' +
-    (v.length < an.n * 0.5 ? ' (유성 프레임이 적습니다. 음높이 범위를 조정해 보세요)' : '');
-  msg('');
-}));
 
-// ---------- 변조 합성 ----------
-// 변조가 끝난 r(f0, sp, ap)로 소리(Float64Array)를 만든다
 function worldSynth(a, r) {
   const n = a.n, bins = a.bins;
   const pf0 = M._malloc(n * 8), psp = M._malloc(n * bins * 8), pap = M._malloc(n * bins * 8), py = M._malloc(a.yLength * 8);
@@ -1577,252 +1399,9 @@ function worldSynth(a, r) {
     return M.HEAPF64.slice(py / 8, py / 8 + a.yLength);
   } finally { M._free(pf0); M._free(psp); M._free(pap); M._free(py); }
 }
-async function renderFrom(a, p) {
-  if (!M) throw new Error('WORLD 엔진이 아직 없습니다.');
-  msg('합성 중...'); await tick();
-  p = p || readParams();
-  const r = applyParams(a, p);
-  const y = worldSynth(a, r);
-  let pk = 0; for (let i = 0; i < y.length; i++) { const v = Math.abs(y[i]); if (v > pk) pk = v; }
-  const g = pk > 0 ? a.peak / pk : 1;
-  const y32 = new Float32Array(y.length);
-  for (let i = 0; i < y.length; i++) y32[i] = y[i] * g;
-  lastProc = lofi(y32, p.bits, Math.max(1, Math.round(p.div)));
-  msg('');
-  return lastProc;
-}
-async function render() {
-  if (!M) throw new Error('WORLD 엔진이 아직 없습니다.');
-  if (!an) throw new Error('먼저 선택 음절 분석을 눌러 주세요.');
-  return renderFrom(an);
-}
-async function playProc() { const y = await render(); playArr(y); }
-$('btnProc').addEventListener('click', guard(playProc));
-
-$('btnDl').addEventListener('click', guard(async () => {
-  const y = await render();
-  const blob = new Blob([encodeWav(y, fs)], { type: 'audio/wav' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = (sel >= 0 ? segs[sel].label : 'out') + '_processed.wav';
-  document.body.appendChild(a); a.click(); a.remove();
-}));
-$('btnReset').addEventListener('click', () => setParams(DEF));
-
-// ---------- 프리셋 ----------
-function loadPresets() { try { return JSON.parse(localStorage.getItem('vb_presets') || '{}'); } catch (_) { return {}; } }
-function savePresets(o) { try { localStorage.setItem('vb_presets', JSON.stringify(o)); } catch (_) { msg('이 브라우저에서는 저장할 수 없습니다. JSON 복사를 사용하세요.'); } }
-function refreshList() {
-  const o = loadPresets(), s = $('plist'); s.innerHTML = '';
-  Object.keys(o).forEach(k => { const op = document.createElement('option'); op.value = k; op.textContent = k; s.appendChild(op); });
-}
-$('btnSave').addEventListener('click', () => {
-  const name = $('pname').value.trim(); if (!name) { msg('프리셋 이름을 입력하세요.'); return; }
-  const o = loadPresets(); o[name] = readParams(); savePresets(o); refreshList(); $('plist').value = name; msg('저장했습니다: ' + name);
-});
-$('btnLoad').addEventListener('click', () => {
-  const o = loadPresets(), k = $('plist').value; if (k && o[k]) setParams(o[k]);
-});
-$('btnCopy').addEventListener('click', async () => {
-  const t = JSON.stringify(readParams());
-  $('pjson').value = t;
-  try { await navigator.clipboard.writeText(t); msg('복사했습니다.'); } catch (_) { $('pjson').select(); msg('아래 글을 길게 눌러 복사하세요.'); }
-});
-refreshList();
-
-// ---------- 탭 ----------
-function showTab(t) {
-  $('tabTune').hidden = t !== 'tune';
-  $('tabBuild').hidden = t !== 'build';
-  $('tabStudio').hidden = t !== 'studio';
-  $('tabBtnTune').classList.toggle('primary', t === 'tune');
-  $('tabBtnBuild').classList.toggle('primary', t === 'build');
-  $('tabBtnStudio').classList.toggle('primary', t === 'studio');
-  if (t === 'tune') draw();
-  if (t === 'studio') layoutRoll();
-}
-$('tabBtnTune').addEventListener('click', () => showTab('tune'));
-$('tabBtnBuild').addEventListener('click', () => showTab('build'));
-$('tabBtnStudio').addEventListener('click', () => showTab('studio'));
-
-// ---------- 보이스뱅크 만들기 ----------
-// 대본의 줄 (japanese_reclist.txt 의 순서와 같다)
-const JA_ROWS = [
-  ['あ','い','う','え','お'], ['か','き','く','け','こ'], ['さ','し','す','せ','そ'], ['た','ち','つ','て','と'],
-  ['な','に','ぬ','ね','の'], ['は','ひ','ふ','へ','ほ'], ['ま','み','む','め','も'], ['や','ゆ','よ'],
-  ['ら','り','る','れ','ろ'], ['わ'], ['ん'],
-  ['が','ぎ','ぐ','げ','ご'], ['ざ','じ','ず','ぜ','ぞ'], ['だ','で','ど'], ['ば','び','ぶ','べ','ぼ'], ['ぱ','ぴ','ぷ','ぺ','ぽ'],
-  ['きゃ','きゅ','きょ'], ['しゃ','しゅ','しょ'], ['ちゃ','ちゅ','ちょ'], ['にゃ','にゅ','にょ'], ['ひゃ','ひゅ','ひょ'],
-  ['みゃ','みゅ','みょ'], ['りゃ','りゅ','りょ'], ['ぎゃ','ぎゅ','ぎょ'], ['じゃ','じゅ','じょ'], ['びゃ','びゅ','びょ'], ['ぴゃ','ぴゅ','ぴょ'],
-  ['ふぁ','ふぃ','ふぇ','ふぉ'], ['てぃ','でぃ','とぅ','どぅ'], ['しぇ','じぇ','ちぇ','つぁ'], ['うぃ','うぇ','うぉ'],
-  ['息1','息2','息3']
-];
-let bFiles = [], bank = new Map(), bBusy = false, bCancel = false;
-
-function guessRow(name) {
-  const m = name.match(/^\s*(\d{1,2})/);
-  if (!m) return -1;
-  const i = +m[1] - 1;
-  return i >= 0 && i < JA_ROWS.length ? i : -1;
-}
-const labelList = s => s.trim().split(/\s+/).filter(Boolean);
-
-$('bdn').addEventListener('input', () => { $('v_bdn').textContent = $('bdn').value + '%'; });
-$('v_bdn').textContent = $('bdn').value + '%';
-
-$('bfiles').addEventListener('change', e => {
-  const files = Array.from(e.target.files).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
-  bFiles = files.map(f => {
-    const r = guessRow(f.name);
-    return { file: f, row: r, labels: r >= 0 ? JA_ROWS[r].join(' ') : '', status: 'idle', unitLabels: [],
-      msg: r < 0 ? '파일 이름이 번호로 시작하지 않습니다. 대본 줄을 골라 주세요.' : '' };
-  });
-  bank = new Map();
-  renderBFiles(); updateSummary();
-});
-
-function renderBFiles() {
-  const box = $('bFiles'); box.innerHTML = '';
-  bFiles.forEach(e => {
-    const d = document.createElement('div'); d.className = 'frow';
-    const t = document.createElement('div');
-    t.textContent = (e.status === 'ok' ? '✓ ' : e.status === 'warn' ? '⚠ ' : e.status === 'run' ? '… ' : '') + e.file.name;
-    t.style.fontWeight = '600';
-    const sel = document.createElement('select');
-    const o0 = document.createElement('option'); o0.value = '-1'; o0.textContent = '직접 입력'; sel.appendChild(o0);
-    JA_ROWS.forEach((r, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = (i + 1) + '. ' + r.join(' '); sel.appendChild(o); });
-    sel.value = String(e.row);
-    const inp = document.createElement('input'); inp.type = 'text'; inp.value = e.labels;
-    sel.onchange = () => { e.row = +sel.value; if (e.row >= 0) { e.labels = JA_ROWS[e.row].join(' '); inp.value = e.labels; } if (e.status !== 'run') e.status = 'idle'; };
-    inp.oninput = () => { e.labels = inp.value; if (e.status !== 'run') e.status = 'idle'; };
-    const m = document.createElement('div'); m.className = 'sub' + (e.status === 'warn' ? ' warn' : ''); m.textContent = e.msg || '';
-    d.append(t, sel, inp, m); box.appendChild(d);
-  });
-}
-
-function unitFlags(units) {
-  const c = checkConsistency(units), bad = new Set();
-  c.pitch.forEach(o => bad.add(o.label)); c.level.forEach(o => bad.add(o.label));
-  return { c, bad };
-}
-// 음색 정리 설정을 읽어서 정리된 음절 목록을 만든다 (원본은 그대로 둔다)
-function readNorm() {
-  const g = id => (+$(id).value || 0) / 100;
-  return { smooth: g('bnSmooth'), apReduce: g('bnAp'), pitchMatch: g('bnPitch'), pitchFlatten: g('bnFlat'), level: g('bnLevel'), targetHz: +$('bnHz').value || 0, maxPeak: 0.95 };
-}
-function curUnits() {
-  const raw = [...bank.values()];
-  return raw.length && $('bnOn').checked ? normalizeUnits(raw, readNorm()) : raw;
-}
-[['bnSmooth', 'v_bnSmooth'], ['bnAp', 'v_bnAp'], ['bnPitch', 'v_bnPitch'], ['bnFlat', 'v_bnFlat'], ['bnLevel', 'v_bnLevel']].forEach(([id, v]) => {
-  const el = $(id), upd = () => { $(v).textContent = el.value + '%'; };
-  el.addEventListener('input', upd); upd();
-  el.addEventListener('change', () => updateSummary());
-});
-$('bnOn').addEventListener('change', () => updateSummary());
-$('bnHz').addEventListener('change', () => updateSummary());
-
-function updateSummary() {
-  const rawUnits = [...bank.values()];
-  const units = curUnits();
-  const box = $('bUnits'); box.innerHTML = '';
-  if (!units.length) { $('bSummary').textContent = '아직 처리한 음절이 없습니다.'; $('bWarn').textContent = ''; return; }
-  const { c, bad } = unitFlags(units);
-  units.forEach(u => {
-    const b = document.createElement('button');
-    b.className = 'chip' + (bad.has(u.label) ? ' bad' : ''); b.textContent = u.label;
-    b.onclick = guard(() => playUnit(u));
-    box.appendChild(b);
-  });
-  const total = bFiles.reduce((s, e) => s + labelList(e.labels).length, 0);
-  const frames = units.reduce((s, u) => s + u.n, 0);
-  const mb = frames * (4 + MEL_SP * 2 + MEL_AP * 2) / 1048576;
-  $('bSummary').textContent = '음절 ' + units.length + '개 (대본 ' + total + '개 중), 파일 ' +
-    bFiles.filter(e => e.status === 'ok').length + '/' + bFiles.length + '개 완료, 예상 크기 약 ' + mb.toFixed(1) +
-    'MB, 기준 음높이 약 ' + c.gp.toFixed(0) + 'Hz';
-  const sp0 = unitSpread(rawUnits), sp1 = unitSpread(units);
-  $('bnStat').textContent = $('bnOn').checked
-    ? '음높이 편차 ±' + sp0.pitch.toFixed(2) + ' → ±' + sp1.pitch.toFixed(2) + '반음, 크기 편차 ±' + sp0.level.toFixed(1) + ' → ±' + sp1.level.toFixed(1) + 'dB'
-    : '음색 정리를 끄면 원본 그대로 저장됩니다. (음높이 편차 ±' + sp0.pitch.toFixed(2) + '반음, 크기 편차 ±' + sp0.level.toFixed(1) + 'dB)';
-  const w = [];
-  if (c.pitch.length) w.push('음높이가 다른 음절: ' + c.pitch.map(o => o.label + '(' + (o.semis > 0 ? '+' : '') + o.semis.toFixed(1) + '반음)').join(', '));
-  if (c.level.length) w.push('소리 크기가 다른 음절: ' + c.level.map(o => o.label + '(' + (o.db > 0 ? '+' : '') + o.db.toFixed(0) + 'dB)').join(', '));
-  $('bWarn').textContent = w.join('\n');
-}
-
-async function playUnit(u) {
-  if (!M) throw new Error('WORLD 엔진이 아직 없습니다.');
-  const p = $('bApply').checked ? readParams() : Object.assign({}, DEF);
-  const y = await renderFrom(unitToAn(u), p);
-  playArr(y, u.fs);
-}
-
-async function processFile(e, dn, floor, ceil) {
-  const labels = labelList(e.labels);
-  (e.unitLabels || []).forEach(l => bank.delete(l)); e.unitLabels = [];
-  if (!labels.length) { e.status = 'warn'; e.msg = '음절 목록이 비어 있습니다.'; return; }
-  e.status = 'run'; e.msg = '불러오는 중...'; renderBFiles(); await tick();
-  const ab = await e.file.arrayBuffer();
-  const buf = await new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej));
-  const fsB = buf.sampleRate;
-  let x = new Float32Array(buf.length);
-  for (let c = 0; c < buf.numberOfChannels; c++) {
-    const ch = buf.getChannelData(c);
-    for (let i = 0; i < buf.length; i++) x[i] += ch[i] / buf.numberOfChannels;
-  }
-  if (dn > 0) { e.msg = '잡음 제거 중...'; renderBFiles(); await tick(); x = denoise(x, fsB, dn); }
-  const fit = splitToCount(x, fsB, labels.length);
-  if (!fit.ok) {
-    e.status = 'warn';
-    e.msg = fit.segs.length + '개 검출됨 (대본은 ' + labels.length + '개). 음절 목록을 고치거나 이 줄을 다시 녹음해 주세요. 음절 사이를 0.5초 이상 쉬었는지 확인하세요.';
-    return;
-  }
-  for (let j = 0; j < fit.segs.length; j++) {
-    if (bCancel) { e.status = 'warn'; e.msg = '중단됨'; return; }
-    $('bProg').textContent = e.file.name + ': ' + (j + 1) + '/' + labels.length + ' 분석 중 (' + labels[j] + ')';
-    await tick();
-    const sg = fit.segs[j];
-    const a = worldAnalyze(Float64Array.from(x.subarray(sg.s, sg.e)), fsB, 5.0, floor, ceil);
-    const u = makeUnit(a, labels[j], e.file.name, e.row);
-    let lab = labels[j];
-    if (bank.has(lab)) { let k = 2; while (bank.has(lab + '_' + k)) k++; lab = lab + '_' + k; }
-    u.label = lab; bank.set(lab, u); e.unitLabels.push(lab);
-  }
-  e.status = 'ok'; e.msg = labels.length + '개 완료';
-}
-
-$('bStart').addEventListener('click', guard(async () => {
-  if (bBusy) return;
-  if (!M) { msg('WORLD 엔진이 아직 없습니다. 빌드를 먼저 완료해 주세요.'); return; }
-  if (!bFiles.length) { msg('먼저 녹음 파일을 선택하세요.'); return; }
-  ensureCtx(); bBusy = true; bCancel = false; msg('');
-  try {
-    const dn = +$('bdn').value / 100, floor = +$('bfloor').value, ceil = +$('bceil').value;
-    for (const e of bFiles) {
-      if (e.status === 'ok') continue;
-      if (bCancel) break;
-      try { await processFile(e, dn, floor, ceil); }
-      catch (err) { e.status = 'warn'; e.msg = '오류: ' + (err && err.message ? err.message : err); }
-      renderBFiles(); updateSummary();
-    }
-  } finally { bBusy = false; $('bProg').textContent = bCancel ? '중단했습니다.' : '처리가 끝났습니다.'; }
-  renderBFiles(); updateSummary();
-}));
-$('bCancel').addEventListener('click', () => { bCancel = true; });
-
-$('bSave').addEventListener('click', guard(() => {
-  const units = curUnits();
-  if (!units.length) { msg('저장할 음절이 없습니다.'); return; }
-  const name = ($('bname').value.trim() || 'voicebank').replace(/[^\w\-가-힣]/g, '_');
-  const bytes = packBank({ name, lang: 'ja', fs: units[0].fs, framePeriod: units[0].framePeriod, M: MEL_SP, B: MEL_AP }, units);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-  a.download = name + '.vbank';
-  document.body.appendChild(a); a.click(); a.remove();
-  msg('저장했습니다: ' + name + '.vbank (' + (bytes.length / 1048576).toFixed(1) + 'MB)');
-}));
 
 // ---------- 작곡 (스튜디오) ----------
+const STUDIO_KEY = 'vb_studio';
 const KEY_W = 38, RULER_H = 20;
 let ROW_H = 20;
 const TRACK_COLORS = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#a855f7'];
@@ -1832,7 +1411,7 @@ const S = {
   bank: null, tracks: [], sel: 0, selNote: null, mode: 'scroll',
   bpm: 120, measures: 16, grid: 0.25, ppb: 40, minMidi: 36, maxMidi: 84,
   songOffset: 0, accompShift: 0, accOrig: null, accBuf: null, guideBuf: null, guide: null,
-  vp: Object.assign({}, DEF), cache: new Map(), unitCache: new Map(), undo: [],
+  vp: Object.assign({}, DEF), cache: new Map(), unitCache: new Map(), undo: [], mix: mixDefault(), mixGraph: null,
   startBeat: 0, playBeat: 0, playing: false, srcs: [], raf: 0, playCtx0: 0, playFrom: 0, playEnd: 0,
   vw: 0, vh: 0, dpr: 1, drag: null, saveTimer: 0, inited: false
 };
@@ -1845,11 +1424,11 @@ const yieldUI = (() => { let last = performance.now(); return async () => { cons
 const vpKey = () => [S.vp.formant, S.vp.aperiodic, S.vp.smooth, S.vp.hold].join(',');
 
 function newTrack(name) {
-  return { name, color: TRACK_COLORS[S.tracks.length % TRACK_COLORS.length], mute: false, gain: 1, notes: [], pts: [], buf: null, dirty: true };
+  return { name, color: TRACK_COLORS[S.tracks.length % TRACK_COLORS.length], mute: false, gain: 1, pan: 0, notes: [], pts: [], buf: null, dirty: true };
 }
 function scheduleSave() {
   clearTimeout(S.saveTimer);
-  S.saveTimer = setTimeout(() => { try { localStorage.setItem('vb_studio', JSON.stringify(projectToJSON(S))); } catch (_) {} }, 800);
+  S.saveTimer = setTimeout(() => { try { localStorage.setItem(STUDIO_KEY, JSON.stringify(projectToJSON(S))); } catch (_) {} }, 800);
 }
 function markDirty(t) { if (t) t.dirty = true; else S.tracks.forEach(x => x.dirty = true); scheduleSave(); drawRoll(); }
 
@@ -1975,6 +1554,13 @@ function drawRoll() {
       const y = pitchToYc(n.pitch) - ROW_H / 2 + 1, x0 = Math.max(x, KEY_W), ww = Math.max(2, x + w - x0);
       g.fillStyle = t.color; g.fillRect(x0, y, ww, ROW_H - 2);
       if (active && n === S.selNote) { g.strokeStyle = fg; g.lineWidth = 2; g.strokeRect(x0 + 1, y + 1, Math.max(1, ww - 2), ROW_H - 4); }
+      if (n.acc && n.acc.g) {                                  // 강세 구간: 노트 안의 밝은(+) 또는 어두운(-) 띠
+        const ax = x + n.acc.s * w, ae = x + n.acc.e * w, ax0 = Math.max(ax, KEY_W);
+        if (ae > KEY_W) {
+          g.fillStyle = n.acc.g > 0 ? '#ffffff' : '#000000'; g.globalAlpha *= 0.42; g.fillRect(ax0, y, Math.max(1, ae - ax0), ROW_H - 2); g.globalAlpha /= 0.42;
+          if (active && n === S.selNote && ae - ax0 > 34) { g.fillStyle = n.acc.g > 0 ? '#000' : '#fff'; g.font = 'bold 11px system-ui,sans-serif'; g.fillText((n.acc.g > 0 ? '+' : '') + n.acc.g + '%', ax0 + 3, y + ROW_H / 2); }
+        }
+      }
       if (w > 14) {
         g.fillStyle = '#fff'; g.font = '12px system-ui,sans-serif';
         const lab = parseLyric(n.lyric);
@@ -2152,6 +1738,11 @@ function renderTrackBar() {
     const gr = document.createElement('input'); gr.type = 'range'; gr.min = '0'; gr.max = '150'; gr.value = String(Math.round(t.gain * 100)); gr.title = '볼륨';
     gr.oninput = () => { t.gain = +gr.value / 100; scheduleSave(); };
     row.append(b, lab, gr); box.appendChild(row);
+    const pr = document.createElement('div'); pr.className = 'row'; pr.style.marginBottom = '8px';
+    const pl = document.createElement('span'); pl.className = 'sub'; pl.style.flex = '0 0 auto'; pl.textContent = '좌우 위치';
+    const pn = document.createElement('input'); pn.type = 'range'; pn.min = '-100'; pn.max = '100'; pn.value = String(Math.round((t.pan || 0) * 100)); pn.title = '왼쪽 ↔ 오른쪽';
+    pn.oninput = () => { t.pan = +pn.value / 100; if (t._pan) t._pan.pan.value = t.pan; scheduleSave(); };
+    pr.append(pl, pn); box.appendChild(pr);
   });
 }
 $('sTrackAdd').addEventListener('click', () => {
@@ -2197,8 +1788,39 @@ function refreshNotePanel() {
   const n = S.selNote;
   $('sNoteInfo').textContent = n ? '선택한 노트: ' + noteName(n.pitch) + ', ' + n.dur + '박 길이' : '선택한 노트가 없습니다. 노트 모드에서 노트를 누르세요.';
   $('sLyric').value = n ? n.lyric : '';
-  updateLyricHint();
+  updateLyricHint(); syncNoteGain();
 }
+function syncNoteGain() {
+  const n = S.selNote, a = n && n.acc;
+  const set = (id, v, f) => { $(id).value = String(v); $('v_' + id).textContent = f(v); };
+  set('sNoteVol', n && n.vol != null ? n.vol : 100, v => v + '%');
+  set('sAccS', a ? Math.round(a.s * 100) : 20, v => v + '%');
+  set('sAccE', a ? Math.round(a.e * 100) : 60, v => v + '%');
+  set('sAccG', a ? a.g : 0, v => (v > 0 ? '+' : '') + v + '%');
+}
+// 선택한 노트의 음량/강세를 슬라이더 값으로 바꾼다
+let gainUndo = false;
+function applyNoteGainUI() {
+  const tr = curTrack(), n = S.selNote;
+  if (!tr || !n || !tr.notes.includes(n)) { msg('노트를 먼저 선택하세요. (노트 모드에서 노트를 누르세요)'); syncNoteGain(); return false; }
+  if (!gainUndo) { pushUndo(); gainUndo = true; }
+  const vol = +$('sNoteVol').value;
+  if (vol === 100) delete n.vol; else n.vol = vol;
+  const acc = cleanAccent({ s: +$('sAccS').value / 100, e: +$('sAccE').value / 100, g: +$('sAccG').value });
+  if (acc) n.acc = acc; else delete n.acc;
+  tr.dirty = true; drawRoll();
+  return true;
+}
+['sNoteVol:v_sNoteVol:%', 'sAccS:v_sAccS:%', 'sAccE:v_sAccE:%', 'sAccG:v_sAccG:g'].forEach(spec => {
+  const [id, vid, kind] = spec.split(':'), el = $(id);
+  el.addEventListener('input', () => {
+    const v = +el.value; $(vid).textContent = kind === 'g' ? (v > 0 ? '+' : '') + v + '%' : v + '%';
+    applyNoteGainUI();
+  });
+  el.addEventListener('change', () => { gainUndo = false; markDirty(curTrack()); });
+});
+[['sAccHead', 0, 0.35, 60], ['sAccMid', 0.35, 0.65, 50], ['sAccTail', 0.7, 1, -50]].forEach(([id, a, b, gv]) => $(id).addEventListener('click', () => withSel((tr, n) => { n.acc = { s: a, e: b, g: gv }; syncNoteGain(); })));
+$('sAccNone').addEventListener('click', () => withSel((tr, n) => { delete n.acc; syncNoteGain(); }));
 function setLyric(n, text) { pushUndo(); n.lyric = text; markDirty(curTrack()); updateLyricHint(); }
 function selectNextNote() {
   const tr = curTrack(); if (!tr || !S.selNote) return;
@@ -2221,7 +1843,7 @@ function withSel(fn) {
   pushUndo(); fn(tr, n); markDirty(tr); refreshNotePanel();
 }
 $('sNoteDel').addEventListener('click', deleteSelected);
-$('sNoteDup').addEventListener('click', () => withSel((tr, n) => { const c = Object.assign({}, n, { start: n.start + n.dur }); tr.notes.push(c); S.selNote = c; ensureVisible(c); }));
+$('sNoteDup').addEventListener('click', () => withSel((tr, n) => { const c = Object.assign({}, n, { start: n.start + n.dur }); if (n.acc) c.acc = Object.assign({}, n.acc); tr.notes.push(c); S.selNote = c; ensureVisible(c); }));
 $('sLenDown').addEventListener('click', () => withSel((tr, n) => { n.dur = Math.max(S.grid, n.dur - S.grid); }));
 $('sLenUp').addEventListener('click', () => withSel((tr, n) => { n.dur += S.grid; }));
 [['sNoteUp', 1], ['sNoteDown', -1], ['sNoteUp12', 12], ['sNoteDown12', -12]].forEach(([id, d]) => $(id).addEventListener('click', () => withSel((tr, n) => { n.pitch = clampPitch(n.pitch + d); })));
@@ -2261,16 +1883,6 @@ function setBank(meta, units) {
   $('sBankInfo').textContent = '보이스뱅크 "' + (meta.name || '') + '": 음절 ' + units.length + '개, ' + meta.fs + 'Hz';
   buildPicker(); updateLyricHint(); markDirty();
 }
-$('sBankFile').addEventListener('change', guard(async e => {
-  const f = e.target.files[0]; if (!f) return;
-  const { meta, units } = unpackBank(new Uint8Array(await f.arrayBuffer()));
-  setBank(meta, units);
-}));
-$('sBankUse').addEventListener('click', guard(() => {
-  const us = curUnits();
-  if (!us.length) { msg('보이스뱅크 만들기 탭에서 만든 음절이 없습니다. 거기서 먼저 처리하거나, .vbank 파일을 선택하세요.'); return; }
-  setBank({ name: ($('bname').value.trim() || '방금 만든 뱅크'), fs: us[0].fs, framePeriod: us[0].framePeriod, M: MEL_SP, B: MEL_AP }, us);
-}));
 function showVp() { $('sVp').value = JSON.stringify(S.vp); }
 $('sVpApply').addEventListener('click', guard(() => {
   const o = JSON.parse($('sVp').value);
@@ -2278,7 +1890,6 @@ $('sVpApply').addEventListener('click', guard(() => {
   SL.forEach(s => { if (typeof o[s.id] === 'number' && isFinite(o[s.id])) vp[s.id] = o[s.id]; });
   S.vp = vp; S.cache.clear(); showVp(); markDirty(); msg('음색을 적용했습니다.');
 }));
-$('sVpTune').addEventListener('click', () => { S.vp = readParams(); S.cache.clear(); showVp(); markDirty(); msg('조정 도구의 슬라이더 값을 가져왔습니다.'); });
 
 // ---------- 합성 ----------
 const getUnit = l => (S.bank ? S.bank.units.get(l) || null : null);
@@ -2327,23 +1938,110 @@ function trackAB(t) {
   if (!t.ab) { const ab = ctx.createBuffer(1, t.buf.length, S.bank.meta.fs); ab.copyToChannel(t.buf, 0); t.ab = ab; }
   return t.ab;
 }
+// ---------- 믹서 (EQ, 공간감) ----------
+const irCache = new Map();
+function getIR(c) {
+  const key = c.sampleRate + '|' + S.mix.rvTime + '|' + S.mix.rvDamp;
+  let ab = irCache.get(key);
+  if (!ab) {
+    const ir = makeReverbIR(c.sampleRate, S.mix.rvTime, S.mix.rvDamp);
+    ab = c.createBuffer(2, ir.l.length, c.sampleRate); ab.copyToChannel(ir.l, 0); ab.copyToChannel(ir.r, 1);
+    if (irCache.size > 6) irCache.clear();
+    irCache.set(key, ab);
+  }
+  return ab;
+}
+function setLimiter(lim, on) {
+  lim.threshold.value = on ? -2 : 0; lim.knee.value = 0; lim.ratio.value = on ? 20 : 1; lim.attack.value = 0.003; lim.release.value = 0.1;
+}
+// 보컬 버스(EQ -> 잔향) + 반주 버스(EQ) -> 마스터(리미터) -> 출력
+function buildMixGraph(c) {
+  const m = S.mix, G = {};
+  const eq = vals => EQ_BANDS.map((b, i) => { const f = c.createBiquadFilter(); f.type = b.type; f.frequency.value = b.f; f.Q.value = b.q; f.gain.value = vals[i]; return f; });
+  const chain = nodes => { for (let i = 0; i + 1 < nodes.length; i++) nodes[i].connect(nodes[i + 1]); };
+  G.master = c.createGain(); G.lim = c.createDynamicsCompressor(); setLimiter(G.lim, m.limiter);
+  G.master.connect(G.lim); G.lim.connect(c.destination);
+  G.vIn = c.createGain();
+  G.hp = c.createBiquadFilter(); G.hp.type = 'highpass'; G.hp.frequency.value = m.lowcut ? 80 : 10; G.hp.Q.value = 0.7;
+  G.vEq = eq(m.vEq); chain([G.hp, ...G.vEq]); G.vIn.connect(G.hp);
+  const vOut = G.vEq[G.vEq.length - 1];
+  G.dry = c.createGain(); G.dry.gain.value = 1 - 0.3 * m.rvMix / 100; vOut.connect(G.dry); G.dry.connect(G.master);
+  if (m.rvMix > 0) {
+    G.pre = c.createDelay(0.5); G.pre.delayTime.value = m.rvPre / 1000;
+    G.conv = c.createConvolver(); G.conv.buffer = getIR(c);
+    G.wet = c.createGain(); G.wet.gain.value = m.rvMix / 100;
+    vOut.connect(G.pre); G.pre.connect(G.conv); G.conv.connect(G.wet); G.wet.connect(G.master);
+  }
+  G.aIn = c.createGain(); G.aEq = eq(m.aEq); chain(G.aEq); G.aIn.connect(G.aEq[0]); G.aEq[G.aEq.length - 1].connect(G.master);
+  return G;
+}
+// 재생 중에 슬라이더를 움직이면 바로 반영
+function applyMixLive(rebuildIR) {
+  const G = S.mixGraph; if (!G || !ctx) return;
+  const m = S.mix, now = ctx.currentTime, set = (p, v) => { if (p.setTargetAtTime) p.setTargetAtTime(v, now, 0.02); else p.value = v; };
+  G.vEq.forEach((f, i) => set(f.gain, m.vEq[i])); G.aEq.forEach((f, i) => set(f.gain, m.aEq[i]));
+  set(G.hp.frequency, m.lowcut ? 80 : 10);
+  set(G.dry.gain, 1 - 0.3 * m.rvMix / 100);
+  if (G.wet) { set(G.wet.gain, m.rvMix / 100); set(G.pre.delayTime, m.rvPre / 1000); if (rebuildIR) G.conv.buffer = getIR(ctx); }
+  setLimiter(G.lim, m.limiter);
+}
+const MIXUI = [];
+function addMixSlider(box, label, min, max, step, get, set, fmt, onChange) {
+  const d = document.createElement('div'); d.className = 'slider';
+  const top = document.createElement('div'); top.className = 'top';
+  const nm = document.createElement('span'); nm.textContent = label; const val = document.createElement('span');
+  top.append(nm, val);
+  const inp = document.createElement('input'); inp.type = 'range'; inp.min = String(min); inp.max = String(max); inp.step = String(step);
+  const sync = () => { inp.value = String(get()); val.textContent = fmt(get()); };
+  inp.addEventListener('input', () => { set(+inp.value); val.textContent = fmt(+inp.value); scheduleSave(); applyMixLive(false); });
+  inp.addEventListener('change', () => { if (onChange) onChange(); });
+  d.append(top, inp); box.appendChild(d); MIXUI.push(sync); sync();
+  return inp;
+}
+function syncMixUI() { MIXUI.forEach(f => f()); $('mLowcut').checked = !!S.mix.lowcut; $('mLimiter').checked = !!S.mix.limiter; }
+function buildMixerUI() {
+  const ve = $('mVocalEq'), ae = $('mAccEq'), rv = $('mReverb');
+  [ve, ae, rv].forEach(b => { b.innerHTML = ''; });
+  MIXUI.length = 0;
+  const dbf = v => (v > 0 ? '+' : '') + v + ' dB';
+  EQ_NAMES.forEach((nm, i) => addMixSlider(ve, nm, -12, 12, 0.5, () => S.mix.vEq[i], v => { S.mix.vEq[i] = v; }, dbf));
+  EQ_NAMES.forEach((nm, i) => addMixSlider(ae, nm, -12, 12, 0.5, () => S.mix.aEq[i], v => { S.mix.aEq[i] = v; }, dbf));
+  addMixSlider(rv, '공간감 (잔향을 섞는 양)', 0, 100, 1, () => S.mix.rvMix, v => { S.mix.rvMix = v; }, v => v + '%',
+    () => { if (S.playing && S.mixGraph && !S.mixGraph.wet && S.mix.rvMix > 0) msg('공간감이 새로 켜졌습니다. 다음 재생부터 들립니다.'); });
+  addMixSlider(rv, '잔향 길이', 0.2, 4, 0.1, () => S.mix.rvTime, v => { S.mix.rvTime = v; }, v => v.toFixed(1) + '초', () => applyMixLive(true));
+  addMixSlider(rv, '잔향 시작 지연 (프리딜레이)', 0, 100, 1, () => S.mix.rvPre, v => { S.mix.rvPre = v; }, v => v + 'ms');
+  addMixSlider(rv, '잔향의 어두운 정도 (높을수록 고음이 빨리 사라짐)', 0, 100, 1, () => S.mix.rvDamp, v => { S.mix.rvDamp = v; }, v => v + '%', () => applyMixLive(true));
+  syncMixUI();
+}
+$('mLowcut').addEventListener('change', () => { S.mix.lowcut = $('mLowcut').checked; scheduleSave(); applyMixLive(false); });
+$('mLimiter').addEventListener('change', () => { S.mix.limiter = $('mLimiter').checked; scheduleSave(); applyMixLive(false); });
+[['mRvOff', 'off'], ['mRvRoom', 'room'], ['mRvHall', 'hall'], ['mRvBig', 'big']].forEach(([id, k]) => $(id).addEventListener('click', () => {
+  Object.assign(S.mix, REVERB_PRESETS[k]); syncMixUI(); scheduleSave(); applyMixLive(true);
+  if (S.playing && k !== 'off' && S.mixGraph && !S.mixGraph.wet) msg('공간감이 새로 켜졌습니다. 다음 재생부터 들립니다.');
+}));
+$('mReset').addEventListener('click', () => { S.mix = mixDefault(); syncMixUI(); scheduleSave(); applyMixLive(true); msg('믹서를 처음 상태로 되돌렸습니다.'); });
+
 function connectSources(c, fromSec, when, withOriginal) {
-  const srcs = [];
-  const add = (ab, startSec, gain) => {
+  const srcs = [], G = buildMixGraph(c);
+  if (c === ctx) S.mixGraph = G;
+  const add = (ab, startSec, gain, dest, track) => {
     if (fromSec - startSec >= ab.duration) return;
     const s = c.createBufferSource(); s.buffer = ab;
-    const gn = c.createGain(); gn.gain.value = gain; s.connect(gn); gn.connect(c.destination);
+    const gn = c.createGain(); gn.gain.value = gain; s.connect(gn);
+    let out = gn;
+    if (track && c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = track.pan || 0; gn.connect(pn); out = pn; if (c === ctx) track._pan = pn; }
+    out.connect(dest);
     if (fromSec >= startSec) s.start(when, fromSec - startSec); else s.start(when + (startSec - fromSec), 0);
     srcs.push(s);
   };
-  S.tracks.forEach(t => { if (!t.mute && t.buf) add(trackAB(t), 0, t.gain); });
-  if (S.accBuf) add(S.accBuf, S.songOffset, +$('sAccGain').value / 100);
-  if (withOriginal && S.guideBuf) add(S.guideBuf, S.songOffset, 0.6);
+  S.tracks.forEach(t => { if (!t.mute && t.buf) add(trackAB(t), 0, t.gain, G.vIn, t); });
+  if (S.accBuf) add(S.accBuf, S.songOffset, +$('sAccGain').value / 100, G.aIn);
+  if (withOriginal && S.guideBuf) add(S.guideBuf, S.songOffset, 0.6, c.destination);
   return srcs;
 }
 function stopPlay() {
   S.playing = false; cancelAnimationFrame(S.raf);
-  S.srcs.forEach(s => { try { s.stop(); } catch (_) {} }); S.srcs = [];
+  S.srcs.forEach(s => { try { s.stop(); } catch (_) {} }); S.srcs = []; S.mixGraph = null;
   drawRoll();
 }
 function startPlay(beat) {
@@ -2370,6 +2068,24 @@ $('sPlay').addEventListener('click', guard(async () => {
   startPlay(S.startBeat);
 }));
 $('sStop').addEventListener('click', stopPlay);
+$('sNotePlay').addEventListener('click', guard(async () => {
+  const tr = curTrack(), n = S.selNote;
+  if (!tr || !n || !tr.notes.includes(n)) { msg('노트를 먼저 선택하세요.'); return; }
+  if (!n.lyric) { msg('먼저 노트에 가사를 넣으세요.'); return; }
+  if (!M) throw new Error('WORLD 엔진이 아직 없습니다. 빌드가 끝나야 합니다.');
+  if (!S.bank) throw new Error('먼저 보이스뱅크를 불러오세요.');
+  ensureCtx();
+  const fsB = S.bank.meta.fs, endSec = secOf(n.start + n.dur) + 0.6;
+  const r = await renderTrack({ notes: [Object.assign({}, n)], pts: tr.pts, bpm: S.bpm, fsOut: fsB, totalSec: endSec, getUnit, decodeUnit, synth: synthNote, cache: S.cache, vpKey: vpKey(), yieldFn: yieldUI });
+  const buf = lofi(r.buf, S.vp.bits, Math.max(1, Math.round(S.vp.div)));
+  stopPlay();
+  const ab = ctx.createBuffer(1, buf.length, fsB); ab.copyToChannel(buf, 0);
+  const G = buildMixGraph(ctx); S.mixGraph = G;
+  const src = ctx.createBufferSource(); src.buffer = ab; src.connect(G.vIn);
+  src.start(ctx.currentTime + 0.05, Math.max(0, secOf(n.start) - 0.12));
+  S.srcs = [src];
+  msg(r.skipped.length ? '이 가사는 보이스뱅크에 없습니다: ' + r.skipped.join(', ') : '');
+}));
 $('sFromStart').addEventListener('click', () => { S.startBeat = 0; $('rollWrap').scrollLeft = 0; drawRoll(); });
 $('sFromView').addEventListener('click', () => { S.startBeat = Math.max(0, snap(xToBeat(KEY_W + 20), 'round')); drawRoll(); });
 
@@ -2525,9 +2241,9 @@ async function applyProject(p) {
   S.bpm = p.bpm; S.measures = p.measures; S.grid = p.grid; S.songOffset = p.songOffset;
   S.tracks = p.tracks.length ? p.tracks : [newTrack('트랙 1')]; S.sel = 0; S.selNote = null; S.undo = [];
   if (p.vp) { const vp = Object.assign({}, DEF); SL.forEach(s => { if (typeof p.vp[s.id] === 'number') vp[s.id] = p.vp[s.id]; }); S.vp = vp; }
-  S.cache.clear();
+  S.cache.clear(); S.mix = p.mix;
   if (S.accOrig && p.accompShift !== S.accompShift) await applyAccShift(p.accompShift, false); else S.accompShift = p.accompShift;
-  syncControls(); renderTrackBar(); refreshNotePanel(); fileInfo(); layoutRoll();
+  syncControls(); syncMixUI(); renderTrackBar(); refreshNotePanel(); fileInfo(); layoutRoll();
 }
 $('sSaveProj').addEventListener('click', () => { download(new TextEncoder().encode(JSON.stringify(projectToJSON(S))), 'project.vbproj.json', 'application/json'); msg('프로젝트를 저장했습니다. 반주·원곡·보이스뱅크 파일은 포함되지 않습니다.'); });
 $('sLoadProj').addEventListener('change', guard(async e => {
@@ -2545,17 +2261,144 @@ $('sNewProj').addEventListener('click', guard(async () => {
 (function initStudio() {
   S.tracks = [newTrack('트랙 1')];
   try {
-    const saved = localStorage.getItem('vb_studio');
+    const saved = localStorage.getItem(STUDIO_KEY);
     if (saved) {
       const p = projectFromJSON(JSON.parse(saved));
-      S.bpm = p.bpm; S.measures = p.measures; S.grid = p.grid; S.songOffset = p.songOffset; S.accompShift = p.accompShift;
+      S.bpm = p.bpm; S.measures = p.measures; S.grid = p.grid; S.songOffset = p.songOffset; S.accompShift = p.accompShift; S.mix = p.mix;
       if (p.tracks.length) S.tracks = p.tracks;
       if (p.vp) { const vp = Object.assign({}, DEF); SL.forEach(s => { if (typeof p.vp[s.id] === 'number') vp[s.id] = p.vp[s.id]; }); S.vp = vp; }
     }
   } catch (_) {}
   $('v_sGuideTau').textContent = $('sGuideTau').value + '%';
-  syncControls(); renderTrackBar(); refreshNotePanel(); fileInfo(); setMode('scroll');
+  buildMixerUI(); syncControls(); renderTrackBar(); refreshNotePanel(); fileInfo(); setMode('scroll');
 })();
+
+// ---------- 보이스뱅크 내려받기 (사용자용) ----------
+const BANK_DIR = 'voicebanks/', CACHE_NAME = 'vb-banks-v1';
+const memCache = new Map();
+const bankKey = info => '/__vb__/bank/' + info.id + '/' + info.version;
+async function cacheOpen() { return typeof caches !== 'undefined' ? caches.open(CACHE_NAME) : null; }
+async function cacheGet(key) {
+  try { const c = await cacheOpen(); if (c) { const r = await c.match(key); if (r) return new Uint8Array(await r.arrayBuffer()); } } catch (_) {}
+  return memCache.get(key) || null;
+}
+async function cachePut(key, bytes) {
+  memCache.set(key, bytes);
+  try { const c = await cacheOpen(); if (c) await c.put(key, new Response(bytes)); } catch (_) {}
+}
+async function cacheDelete(key) {
+  memCache.delete(key);
+  try { const c = await cacheOpen(); if (c) await c.delete(key); } catch (_) {}
+}
+async function cacheKeys(prefix) {
+  const out = new Set([...memCache.keys()].filter(k => k.startsWith(prefix)));
+  try { const c = await cacheOpen(); if (c) for (const r of await c.keys()) { const p = new URL(r.url).pathname; if (p.startsWith(prefix)) out.add(p); } } catch (_) {}
+  return [...out];
+}
+async function fetchBytes(url, onProgress) {
+  const r = await fetch(url, { cache: 'no-cache' });
+  if (!r.ok) throw new Error('내려받기에 실패했습니다 (' + r.status + ')');
+  const total = +(r.headers && r.headers.get('Content-Length')) || 0;
+  if (!r.body || !r.body.getReader) return new Uint8Array(await r.arrayBuffer());
+  const rd = r.body.getReader(), parts = []; let got = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    if (onProgress) onProgress(got, total);
+  }
+  const out = new Uint8Array(got); let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+const normIds = j => (Array.isArray(j) ? j : (j && Array.isArray(j.banks) ? j.banks : []));
+
+// 보이스뱅크 목록: 서버의 index.json -> 각 정보 파일. 오프라인이면 저장해 둔 정보를 쓴다.
+async function loadCatalog() {
+  const infos = [];
+  try {
+    const r = await fetch(BANK_DIR + 'index.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    for (const id of normIds(await r.json())) {
+      try {
+        const ri = await fetch(BANK_DIR + id + '.json', { cache: 'no-cache' });
+        if (!ri.ok) continue;
+        const info = await ri.json(); info.id = info.id || id; infos.push(info);
+        await cachePut('/__vb__/info/' + id, new TextEncoder().encode(JSON.stringify(info)));
+      } catch (_) {}
+    }
+  } catch (_) {
+    for (const k of await cacheKeys('/__vb__/info/')) {
+      const b = await cacheGet(k);
+      if (b) { try { infos.push(JSON.parse(new TextDecoder().decode(b))); } catch (_) {} }
+    }
+  }
+  const out = [];
+  for (const info of infos) out.push({ info, cached: !!(await cacheGet(bankKey(info))) });
+  return out;
+}
+
+let CATALOG = [], CUR_BANK = null;
+function applyPreset(preset) {
+  const vp = Object.assign({}, DEF);
+  if (preset) SL.forEach(s => { if (typeof preset[s.id] === 'number' && isFinite(preset[s.id])) vp[s.id] = preset[s.id]; });
+  S.vp = vp; S.cache.clear(); showVp(); markDirty();
+}
+async function useBank(info) {
+  const key = bankKey(info);
+  let bytes = await cacheGet(key);
+  if (!bytes) {
+    $('bankProg').textContent = '내려받는 중...';
+    bytes = await fetchBytes(BANK_DIR + (info.file || info.id + '.vbank') + '?v=' + info.version, (got, total) => {
+      $('bankProg').textContent = '내려받는 중... ' + (got / 1048576).toFixed(1) + 'MB' + (total ? ' / ' + (total / 1048576).toFixed(1) + 'MB' : '');
+    });
+    await cachePut(key, bytes);
+    for (const k of await cacheKeys('/__vb__/bank/' + info.id + '/')) if (k !== key) await cacheDelete(k);   // 옛 버전 정리
+  }
+  const { meta, units } = unpackBank(bytes);
+  setBank(Object.assign({}, meta, { name: info.name || meta.name }), units);
+  CUR_BANK = info;
+  if (info.preset) applyPreset(info.preset);
+  try { localStorage.setItem('vb_last_bank', info.id); } catch (_) {}
+  $('bankProg').textContent = '';
+  const e = CATALOG.find(c => c.info.id === info.id); if (e) e.cached = true;
+  renderBankList();
+}
+function renderBankList() {
+  const box = $('bankList'); box.innerHTML = '';
+  if (!CATALOG.length) { box.textContent = '사용할 수 있는 보이스뱅크가 없습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'; return; }
+  CATALOG.forEach(({ info, cached }) => {
+    const d = document.createElement('div'); d.className = 'bank';
+    const t = document.createElement('div'); t.style.fontWeight = '600'; t.textContent = info.name || info.id;
+    const sub = document.createElement('div'); sub.className = 'sub';
+    sub.textContent = [info.description, info.credit ? '제작: ' + info.credit : '', info.size ? (info.size / 1048576).toFixed(1) + 'MB' : ''].filter(Boolean).join(' · ');
+    const using = CUR_BANK && CUR_BANK.id === info.id && CUR_BANK.version === info.version;
+    const b = document.createElement('button'); b.className = using ? '' : 'primary';
+    const update = !cached && (() => { try { return localStorage.getItem('vb_last_bank') === info.id; } catch (_) { return false; } })();
+    b.textContent = using ? '사용 중' : cached ? '사용하기' : update ? '업데이트 받기' : '내려받아 사용하기';
+    b.disabled = !!using;
+    b.onclick = guard(() => useBank(info));
+    d.append(t, sub);
+    if (info.license) { const l = document.createElement('div'); l.className = 'sub'; l.textContent = '이용 조건: ' + info.license; d.append(l); }
+    d.append(b); box.appendChild(d);
+  });
+}
+$('sVpDefault').addEventListener('click', () => { if (CUR_BANK) { applyPreset(CUR_BANK.preset); msg('보이스뱅크의 기본 음색으로 되돌렸습니다.'); } });
+$('bankClear').addEventListener('click', guard(async () => {
+  if (!confirm('내려받은 보이스뱅크를 이 기기에서 모두 지울까요? (다시 쓰려면 인터넷이 필요합니다)')) return;
+  memCache.clear();
+  try { if (typeof caches !== 'undefined') await caches.delete(CACHE_NAME); } catch (_) {}
+  CATALOG.forEach(c => { c.cached = false; }); renderBankList(); msg('저장된 보이스뱅크를 지웠습니다.');
+}));
+async function initBanks() {
+  CATALOG = await loadCatalog(); renderBankList();
+  let last = null; try { last = localStorage.getItem('vb_last_bank'); } catch (_) {}
+  const e = CATALOG.find(c => c.info.id === last && c.cached) || (CATALOG.length === 1 && CATALOG[0].cached ? CATALOG[0] : null);
+  if (e) await useBank(e.info);
+}
+initBanks().catch(e => msg('보이스뱅크 목록을 불러오지 못했습니다: ' + (e && e.message ? e.message : e)));
+layoutRoll();
+
 </script>
 </body>
 </html>
