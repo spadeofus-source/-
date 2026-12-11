@@ -228,22 +228,25 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
     <h2>2. 반주, 원곡 (선택)</h2>
     <div class="sub">반주 파일 (보컬이 없는 음원)</div>
     <input type="file" id="sAcc" accept="audio/*">
-    <div class="sub" style="margin-top:8px">원곡 파일 (보컬이 있는 음원. 목소리 부분과 음높이를 가이드로 표시합니다)</div>
+    <div class="sub" style="margin-top:8px">가이드용 음원 (목소리 부분과 음높이를 주황색으로 표시합니다)</div>
     <input type="file" id="sGuide" accept="audio/*">
     <div id="sFileInfo" class="sub" style="margin-top:6px"></div>
-    <label class="sub"><input type="checkbox" id="sGuideUseInst" checked> 반주 파일로 원곡에서 보컬만 남겨서 분석 (반주가 원곡과 같은 곡의 보컬 없는 버전일 때 가장 정확합니다)</label>
     <div class="row" style="margin-top:8px">
-      <label class="sub">추출 방식<select id="sGuideMethod"><option value="melody" selected>멜로디 추출 (추천)</option><option value="world">WORLD (보컬만 있는 음원용)</option></select></label>
+      <label class="sub">이 음원은<select id="sGuideKind"><option value="vocal" selected>보컬만 있는 음원 (가장 정확)</option><option value="mix">반주가 섞인 원곡</option></select></label>
+    </div>
+    <label class="sub" id="sGuideInstRow" hidden><input type="checkbox" id="sGuideUseInst" checked> 반주 파일을 빼서 보컬만 남긴 뒤 분석 (반주가 원곡과 같은 곡의 보컬 없는 버전일 때만 도움이 됩니다)</label>
+    <div class="row" style="margin-top:8px">
+      <label class="sub">추출 방식<select id="sGuideMethod"><option value="melody" selected>멜로디 추출 (추천)</option><option value="world">WORLD (깨끗한 보컬용)</option></select></label>
     </div>
     <div class="slider" style="margin-top:8px">
       <div class="top"><span>민감도 (작을수록 약한 소리도 잡음)</span><span id="v_sGuideTau"></span></div>
-      <input type="range" id="sGuideTau" min="10" max="70" step="5" value="30">
+      <input type="range" id="sGuideTau" min="10" max="70" step="5" value="25">
     </div>
     <div class="row">
-      <label class="sub">원곡 최저 음높이(Hz)<input type="number" id="sGmin" value="100" min="40" max="300"></label>
-      <label class="sub">최고 음높이(Hz)<input type="number" id="sGmax" value="1000" min="300" max="1500"></label>
+      <label class="sub">최저 음높이(Hz)<input type="number" id="sGmin" value="80" min="40" max="300"></label>
+      <label class="sub">최고 음높이(Hz)<input type="number" id="sGmax" value="1100" min="300" max="2000"></label>
     </div>
-    <button class="primary" id="sGuideRun">원곡에서 음높이 추출</button>
+    <button class="primary" id="sGuideRun">음원에서 음높이 추출</button>
     <button id="sGuideCopy">가이드를 선택한 트랙의 노트로 만들기</button>
     <div class="slider" style="margin-top:10px">
       <div class="top"><span>반주 키 변환 (반음)</span><span id="v_sKey">0</span></div>
@@ -256,7 +259,7 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
       <label class="sub">반주 시작 위치(초)<input type="number" id="sOffset" value="0" step="0.1"></label>
       <label class="sub">반주 볼륨<input type="range" id="sAccGain" min="0" max="150" value="80"></label>
     </div>
-    <label class="sub"><input type="checkbox" id="sOrigOn"> 재생할 때 원곡도 같이 들려주기 (참고용)</label>
+    <label class="sub"><input type="checkbox" id="sOrigOn"> 재생할 때 가이드 음원도 같이 들려주기 (참고용)</label>
   </div>
 
   <div class="card">
@@ -343,6 +346,10 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
     <div class="slider">
       <div class="top"><span>강세 세기 (+ 크게, − 작게)</span><span id="v_sAccG"></span></div>
       <input type="range" id="sAccG" min="-90" max="200" step="5" value="0">
+    </div>
+    <div class="slider">
+      <div class="top"><span>경계 부드러움 (높을수록 서서히 커졌다 작아짐)</span><span id="v_sAccK"></span></div>
+      <input type="range" id="sAccK" min="0" max="100" step="5" value="60">
     </div>
     <button id="sAccHead">앞부분 강조</button><button id="sAccMid">가운데 강조</button>
     <button id="sAccTail">끝 약하게</button><button id="sAccNone">강세 없음</button>
@@ -818,20 +825,25 @@ function smoothstep(u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 
 
 // 노트(시작순 정렬된 배열)에서 beat 시점의 기본 음높이(MIDI 소수). 붙어 있는 노트 사이는 부드럽게 이어 준다.
 // g: 이어지는 구간의 길이(beat)
-function pitchAt(ns, t, g) {
+function pitchAt(ns, t, g, adaptive) {
   if (!ns.length) return null;
   let lo = 0, hi = ns.length - 1, idx = -1;
   while (lo <= hi) { const mid = (lo + hi) >> 1; if (ns[mid].start <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
   if (idx < 0) return ns[0].pitch;
+  const gl = (p, q) => (adaptive ? g * Math.max(0.6, Math.min(2.2, 0.6 + 0.12 * Math.abs(p - q))) : g);   // 반음 차이가 클수록 길게 이어 부른다
   const cur = ns[idx], next = ns[idx + 1];
   let p = cur.pitch;
-  if (next && next.start - (cur.start + cur.dur) <= g * 2 && t >= next.start - g / 2) {
-    const u = (t - (next.start - g / 2)) / g;
-    p = cur.pitch + (next.pitch - cur.pitch) * smoothstep(u);
-  } else if (idx > 0) {
-    const prev = ns[idx - 1];
-    if (cur.start - (prev.start + prev.dur) <= g * 2 && t < cur.start + g / 2) {
-      const u = (t - (cur.start - g / 2)) / g;
+  if (next) {
+    const gb = gl(cur.pitch, next.pitch);
+    if (next.start - (cur.start + cur.dur) <= gb * 2 && t >= next.start - gb / 2) {
+      const u = (t - (next.start - gb / 2)) / gb;
+      return cur.pitch + (next.pitch - cur.pitch) * smoothstep(u);
+    }
+  }
+  if (idx > 0) {
+    const prev = ns[idx - 1], gb = gl(prev.pitch, cur.pitch);
+    if (cur.start - (prev.start + prev.dur) <= gb * 2 && t < cur.start + gb / 2) {
+      const u = (t - (cur.start - gb / 2)) / gb;
       p = prev.pitch + (cur.pitch - prev.pitch) * smoothstep(u);
     }
   }
@@ -942,25 +954,147 @@ function placeNote(buf, y, start, st, fs) {
 }
 
 // 트랙 하나를 소리로 만든다. 모든 외부 의존(보이스뱅크, 합성기)은 o 로 받는다.
+// ---- 노트 연결 (레가토): 이어지는 노트들을 한 덩어리(프레이즈)로 합성한다 ----
+// 노트마다 따로 합성해서 붙이면 이음새에서 소리의 결이 끊겨 들린다. 사람이 부르듯이 모음의 모양(포먼트)이
+// 서서히 바뀌고 음높이와 소리 크기가 끊기지 않게, 스펙트럼 프레임 단계에서 이어 붙여서 한 번에 합성한다.
+const LEGATO_SEC = 0.05, MAX_PHRASE_FRAMES = 1400;
+
+// mapNoteFrames 와 같지만 noRelease 이면 노트 끝에서 소리가 잦아드는 구간 대신 안정 구간을 계속 쓴다 (다음 노트가 이어질 때)
+function mapNoteFramesEx(pre, n, V, noRelease) {
+  const out = new Int32Array(pre + V);
+  for (let i = 0; i < pre; i++) out[i] = i;
+  const L = n - pre, r = Math.floor(0.25 * L), a = Math.floor(0.3 * L);
+  const Lx = noRelease ? Math.max(2, L - r) : L;
+  if (V <= Lx) { for (let j = 0; j < V; j++) out[pre + j] = pre + Math.min(Lx - 1, Math.floor(j * Lx / V)); return out; }
+  const M = L - a - r;
+  if (M < 2) { for (let j = 0; j < V; j++) out[pre + j] = pre + Math.min(L - 1, j); return out; }
+  const period = 2 * (M - 1);
+  for (let j = 0; j < V; j++) {
+    let idx;
+    if (j < a) idx = j;
+    else if (!noRelease && j >= V - r) idx = L - r + (j - (V - r));
+    else { const m = (j - a) % period; idx = a + (m < M ? m : period - m); }
+    out[pre + j] = pre + idx;
+  }
+  return out;
+}
+// items: [{label, a(복원된 음절), pre, medF0, startSec, durSec(이어지는 노트는 다음 노트 시작까지), noRelease, legatoPrev}]
+function planPhrase(items) {
+  const a0 = items[0].a, fps = a0.framePeriod / 1000;
+  const meta = items.map(it => {
+    const pre = it.a.n - it.pre < 2 ? 0 : it.pre;
+    return { it, pre, V: Math.max(2, Math.round(it.durSec / fps)), t0: it.startSec - pre * fps };
+  });
+  const T0 = meta[0].t0;
+  meta.forEach(m => { m.f = Math.round((m.t0 - T0) / fps); m.end = m.f + m.pre + m.V; });
+  const nF = meta.reduce((mx, m) => Math.max(mx, m.end), 0);
+  return { meta, t0: T0, fps, nF, bins: a0.bins,
+    notes: meta.map(m => ({ startSec: m.it.startSec, durSec: m.it.durSec, preSec: m.pre * fps, peak: m.it.a.peak })) };
+}
+function buildPhrase(plan, pitchArr) {
+  const { meta, nF, bins } = plan, a0 = meta[0].it.a;
+  const lsp = new Float64Array(nF * bins).fill(Math.log(1e-12)), ap = new Float64Array(nF * bins).fill(0.5);
+  const vw = new Float32Array(nF), filled = new Uint8Array(nF);
+  meta.forEach((m, k) => {
+    const { it, pre, V } = m, a = it.a, src = mapNoteFramesEx(pre, a.n, V, it.noRelease);
+    const lp = !!it.legatoPrev && k > 0, cons = pre >= 4, entry = Math.min(pre, a.n - 1);
+    let rs = m.f, re = m.f;
+    if (lp) {                                           // 앞 노트에서 이 노트로 넘어가는 구간 (이 구간에서 두 소리를 섞는다)
+      if (cons) { rs = m.f - 2; re = m.f + Math.min(pre, 8); } else { rs = m.f + pre - 10; re = m.f + pre; }
+      rs = Math.max(rs, meta[k - 1].f, 0);
+    }
+    for (let i = lp ? rs : m.f; i < m.end; i++) {
+      const j = i - m.f;
+      let s, voiced;
+      if (j < 0) { s = cons ? 0 : entry; voiced = cons ? a.f0[0] > 0 : it.medF0 > 0; }
+      else if (j < pre) { const skip = lp && !cons; s = skip ? entry : j; voiced = skip ? it.medF0 > 0 : a.f0[s] > 0; }
+      else { s = src[j]; voiced = it.medF0 > 0; }
+      const o = i * bins, so = s * bins;
+      const w = lp && filled[i] && i >= rs && i < re ? smoothstep((i + 0.5 - rs) / (re - rs)) : 1;
+      if (w >= 1) {
+        for (let b = 0; b < bins; b++) { lsp[o + b] = Math.log(Math.max(a.sp[so + b], 1e-12)); ap[o + b] = a.ap[so + b]; }
+        vw[i] = voiced ? 1 : 0;
+      } else {
+        for (let b = 0; b < bins; b++) { lsp[o + b] = (1 - w) * lsp[o + b] + w * Math.log(Math.max(a.sp[so + b], 1e-12)); ap[o + b] = (1 - w) * ap[o + b] + w * a.ap[so + b]; }
+        vw[i] = (1 - w) * vw[i] + w * (voiced ? 1 : 0);
+      }
+      filled[i] = 1;
+    }
+  });
+  const f0 = new Float64Array(nF);
+  for (let i = 0; i < nF; i++) f0[i] = vw[i] >= 0.5 ? Math.max(30, Math.min(2000, pitchArr[i])) : 0;
+  for (let i = 0; i < lsp.length; i++) lsp[i] = Math.exp(lsp[i]);
+  return { n: nF, bins, fftSize: a0.fftSize, fs: a0.fs, framePeriod: a0.framePeriod, yLength: Math.round(nF * a0.framePeriod * a0.fs / 1000),
+    peak: a0.peak, f0, sp: lsp, ap, t0: plan.t0 };
+}
+// 합성된 소리 y 에 노트별 크기(원래 음절 크기에 맞춤) · 음량 · 강세를 곱할 곡선. 노트가 바뀌는 곳은 서서히 넘어간다.
+// gains[k] = {vol, acc}
+function noteGainEnvelope(plan, y, fs, gains) {
+  const len = y.length, num = new Float32Array(len), den = new Float32Array(len);
+  plan.notes.forEach((nt, k) => {
+    const c0 = Math.round((nt.startSec - plan.t0) * fs), clen = Math.max(1, Math.round(nt.durSec * fs)), c1 = c0 + clen;
+    let p0 = Math.max(0, Math.min(len, c0 + Math.round(clen * 0.15))), p1 = Math.max(p0, Math.min(len, c1 - Math.round(clen * 0.15)));
+    if (p1 <= p0) { p0 = Math.max(0, Math.min(len, c0)); p1 = Math.max(p0, Math.min(len, c1)); }
+    let pk = 0; for (let i = p0; i < p1; i++) { const v = Math.abs(y[i]); if (v > pk) pk = v; }
+    const norm = pk > 1e-9 ? nt.peak / pk : 1;
+    const gn = gains && gains[k] || {}, vol = (gn.vol == null ? 100 : gn.vol) / 100, acc = gn.acc && gn.acc.g ? gn.acc : null;
+    let aa = 0, bb = 0, ramp = 1, gAcc = 0;
+    if (acc) { aa = c0 + Math.round(acc.s * clen); bb = c0 + Math.round(acc.e * clen); ramp = accentRamp(bb - aa, fs, acc.k); gAcc = acc.g / 100; }
+    const s0 = Math.max(0, c0 - Math.round(nt.preSec * fs)), s1 = Math.min(len, c1);
+    if (s1 <= s0) return;
+    const tau = Math.max(1, Math.min(Math.round(0.03 * fs), (s1 - s0) >> 1));
+    for (let i = s0; i < s1; i++) {
+      let w = 1;
+      if (i < s0 + tau) w = 0.5 - 0.5 * Math.cos(Math.PI * (i - s0) / tau);
+      else if (i >= s1 - tau) w = 0.5 - 0.5 * Math.cos(Math.PI * (s1 - 1 - i) / tau);
+      let G = norm * vol;
+      if (acc) G *= Math.max(0, 1 + gAcc * accentWeight(i, aa, bb, ramp));
+      num[i] += w * G; den[i] += w;
+    }
+  });
+  const env = new Float32Array(len);
+  for (let i = 0; i < len; i++) env[i] = den[i] > 1e-6 ? num[i] / den[i] : 1;
+  return env;
+}
+
+// 트랙 하나를 소리로 만든다. 모든 외부 의존(보이스뱅크, 합성기)은 o 로 받는다.
 async function renderTrack(o) {
   const fsOut = o.fsOut, buf = new Float32Array(Math.ceil(o.totalSec * fsOut));
   const all = o.notes.slice().sort((a, b) => a.start - b.start);
-  const g = 0.06 * o.bpm / 60;
-  const st = { prevEnd: 0 }, skipped = new Set();
+  const g = 0.06 * o.bpm / 60, st = { prevEnd: 0 }, skipped = new Set();
+  const items = [];
   for (const n of all) {
     if (!n.lyric) continue;
     const label = parseLyric(n.lyric), u = label ? o.getUnit(label) : null;
     if (!u) { skipped.add(n.lyric); continue; }
-    const a = o.decodeUnit(u), fps = u.framePeriod / 1000;
-    const startSec = n.start * 60 / o.bpm, durSec = n.dur * 60 / o.bpm;
-    const V = Math.max(2, Math.round(durSec / fps));
-    const pitchHzAt = t => { const b = t * o.bpm / 60; return midiToHz(pitchAt(all, b, g) + offsetAt(o.pts, b, 0.3)); };
-    const note = buildNote(a, u.pre, V, startSec, u.medF0, pitchHzAt);
-    const key = [label, V, u.pre, hashF0(note.f0), o.vpKey || ''].join('|');
+    items.push({ n, label, u, startSec: n.start * 60 / o.bpm, durSec: n.dur * 60 / o.bpm });
+  }
+  for (let k = 0; k < items.length; k++) {                 // 바로 이어지는 노트는 한 덩어리로 부른다
+    const it = items[k], nx = items[k + 1];
+    it.legatoNext = !!nx && nx.startSec - (it.startSec + it.durSec) <= LEGATO_SEC;
+    it.durEff = it.legatoNext ? Math.max(0.03, nx.startSec - it.startSec) : it.durSec;
+  }
+  const phrases = []; let curP = null;
+  for (let k = 0; k < items.length; k++) {
+    const it = items[k], fpsK = it.u.framePeriod / 1000;
+    const prev = items[k - 1];
+    const tooLong = curP && ((it.startSec + it.durEff) - curP[0].startSec) / fpsK > MAX_PHRASE_FRAMES;
+    if (!curP || !prev.legatoNext || tooLong) { curP = []; phrases.push(curP); it.legatoPrev = false; } else it.legatoPrev = true;
+    curP.push(it);
+  }
+  const pitchHzAt = t => { const b = t * o.bpm / 60; return midiToHz(pitchAt(all, b, g, true) + offsetAt(o.pts, b, 0.3)); };
+  for (const ph of phrases) {
+    const planItems = ph.map(it => ({ label: it.label, a: o.decodeUnit(it.u), pre: it.u.pre, medF0: it.u.medF0, startSec: it.startSec, durSec: it.durEff, noRelease: it.legatoNext, legatoPrev: it.legatoPrev }));
+    const plan = planPhrase(planItems);
+    const pitchArr = new Float64Array(plan.nF);
+    for (let i = 0; i < plan.nF; i++) pitchArr[i] = pitchHzAt(plan.t0 + i * plan.fps);
+    const key = [plan.meta.map(m => [m.it.label, m.V, m.pre, m.it.noRelease ? 1 : 0, m.it.legatoPrev ? 1 : 0].join(':')).join(','), hashF0(pitchArr), o.vpKey || ''].join('|');
     let y = o.cache && o.cache.get(key);
-    if (!y) { y = o.synth(note, u); if (o.cache) { if (o.cache.size > 600) o.cache.clear(); o.cache.set(key, y); } }
-    if (noteHasGain(n)) y = applyNoteGain(y, fsOut, startSec - note.t0, durSec, n.vol, n.acc);   // 캐시된 원본은 건드리지 않고 사본에 적용
-    placeNote(buf, y, Math.round(note.t0 * fsOut), st, fsOut);
+    if (!y) { y = o.synth(buildPhrase(plan, pitchArr)); if (o.cache) { if (o.cache.size > 300) o.cache.clear(); o.cache.set(key, y); } }
+    const env = noteGainEnvelope(plan, y, fsOut, ph.map(it => ({ vol: it.n.vol, acc: it.n.acc })));
+    const out = new Float32Array(y.length);
+    for (let i = 0; i < y.length; i++) out[i] = y[i] * env[i];
+    placeNote(buf, out, Math.round(plan.t0 * fsOut), st, fsOut);
     if (o.yieldFn) await o.yieldFn();
   }
   return { buf, skipped: [...skipped] };
@@ -1102,7 +1236,7 @@ function projectToJSON(S) {
       notes: t.notes.map(n => {
         const o = { start: n.start, dur: n.dur, pitch: n.pitch, lyric: n.lyric };
         if (n.vol != null && n.vol !== 100) o.vol = n.vol;
-        if (n.acc && n.acc.g) o.acc = { s: n.acc.s, e: n.acc.e, g: n.acc.g };
+        if (n.acc && n.acc.g) { o.acc = { s: n.acc.s, e: n.acc.e, g: n.acc.g }; if (n.acc.k != null) o.acc.k = n.acc.k; }
         return o;
       }),
       pts: t.pts.map(p => ({ t: +p.t.toFixed(4), off: +p.off.toFixed(3) })) }))
@@ -1191,7 +1325,7 @@ function smoothOffsets(pts, t0, t1, w) {
 async function extractMelody(x, fs, o) {
   o = o || {};
   const fmin = o.fmin || 80, fmax = o.fmax || 900, tau = o.tau == null ? 0.3 : o.tau;
-  const N = 2048, half = N / 2, hop = Math.round(fs * 0.01), H = 10, stepC = 20;
+  const N = fs > 24000 ? 4096 : 2048, half = N / 2, hop = Math.round(fs * 0.01), H = 10, stepC = 20;
   const nFrames = Math.max(0, Math.floor(x.length / hop) + 1);
   const nC = Math.floor(1200 * Math.log2(fmax / fmin) / stepC) + 1;
   const hopSec = hop / fs;
@@ -1207,7 +1341,7 @@ async function extractMelody(x, fs, o) {
   for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
   const re = new Float64Array(N), im = new Float64Array(N), mag = new Float64Array(half + 1), wc = new Float64Array(half + 1), pre = new Float64Array(half + 2);
   const sal = new Float32Array(nFrames * nC), fmx = new Float32Array(nFrames), rms = new Float32Array(nFrames);
-  const W = 30;
+  const W = Math.max(8, Math.round(234 / binHz));          // 주변 평균을 구하는 폭을 주파수로 일정하게 (약 ±234Hz)
   for (let f = 0; f < nFrames; f++) {
     const st = f * hop;
     let e = 0;
@@ -1372,9 +1506,10 @@ function unitSpread(units) {
 }
 // ---- 반주(인스트루멘탈)를 이용해 원곡에서 보컬만 남기기 ----
 // a[i] ≈ g * b[i + lag] 가 되는 lag(샘플)를 찾는다. 반환 {lag, conf}
-function findLag(a, b, maxLag) {
+function findLag(a, b, maxLag, fsr) {
+  fsr = fsr || 16000;
   // 양쪽으로 ±maxLag 만큼 밀어 볼 수 있게, 비교 구간(segLen)은 maxLag 를 뺀 길이 안에서 잡는다
-  let segLen = Math.min(24 * 16000, Math.max(16000, a.length - 2 * maxLag));
+  let segLen = Math.min(24 * fsr, Math.max(fsr, a.length - 2 * maxLag));
   if (segLen > a.length) segLen = a.length;
   const lo = maxLag, hi = a.length - segLen - maxLag;
   const aStart = hi >= lo ? Math.max(lo, Math.min(hi, Math.floor(a.length * 0.25))) : Math.max(0, Math.floor((a.length - segLen) / 2));
@@ -1408,7 +1543,7 @@ function findLag(a, b, maxLag) {
 function removeInstrumental(orig, inst, o) {
   o = o || {};
   const fsr = o.fs || 16000, maxLag = Math.round((o.maxLagSec || 3) * fsr);
-  const { lag, conf, rho } = findLag(orig, inst, maxLag);
+  const { lag, conf, rho } = findLag(orig, inst, maxLag, fsr);
   const at = i => { const j = i + lag; return j >= 0 && j < inst.length ? inst[j] : 0; };
   const B = Math.round(0.5 * fsr), nb = Math.ceil(orig.length / B), gains = new Float64Array(nb);
   for (let k = 0; k < nb; k++) {
@@ -1434,7 +1569,22 @@ function cleanAccent(acc) {
   if (!isFinite(s) || !isFinite(e) || !isFinite(g) || !g) return null;
   s = Math.max(0, Math.min(1, s)); e = Math.max(0, Math.min(1, e));
   if (e - s < 0.01) return null;
-  return { s, e, g: Math.max(-90, Math.min(300, Math.round(g))) };
+  const out = { s, e, g: Math.max(-90, Math.min(300, Math.round(g))) };
+  if (acc.k != null && isFinite(Number(acc.k))) out.k = Math.max(0, Math.min(1, Number(acc.k)));
+  return out;
+}
+// 강세 구간의 양끝을 얼마나 서서히 올리고 내릴지(샘플 수). k=0 이면 20ms, k=1 이면 구간의 절반씩.
+function accentRamp(regionLen, fs, k) {
+  const soft = k == null ? 0.6 : Math.max(0, Math.min(1, k));
+  let r = Math.round(regionLen * 0.5 * soft);
+  r = Math.max(r, Math.min(Math.round(0.02 * fs), regionLen >> 1));
+  return Math.max(1, Math.min(r, regionLen >> 1));
+}
+function accentWeight(i, a, b, ramp) {
+  if (i < a || i >= b) return 0;
+  if (i < a + ramp) return 0.5 - 0.5 * Math.cos(Math.PI * (i - a) / ramp);
+  if (i >= b - ramp) return 0.5 - 0.5 * Math.cos(Math.PI * (b - 1 - i) / ramp);
+  return 1;
 }
 const noteHasGain = n => (n.vol != null && n.vol !== 100) || !!(n.acc && n.acc.g);
 // y: 음절 소리(자음 시작부터). preSec: 노트 시작 전 자음 길이(초), durSec: 노트 길이(초)
@@ -1445,17 +1595,8 @@ function applyNoteGain(y, fs, preSec, durSec, vol, acc) {
   const out = new Float32Array(y.length);
   const base = Math.round(preSec * fs), len = Math.max(1, Math.round(durSec * fs));
   let a = 0, b = 0, ramp = 1, gain = 0;
-  if (hasAcc) { a = base + Math.round(acc.s * len); b = base + Math.round(acc.e * len); ramp = Math.max(1, Math.min(Math.round(0.01 * fs), (b - a) >> 1)); gain = acc.g / 100; }
-  for (let i = 0; i < y.length; i++) {
-    let f = v;
-    if (hasAcc && i >= a && i < b) {
-      let w = 1;
-      if (i < a + ramp) w = 0.5 - 0.5 * Math.cos(Math.PI * (i - a) / ramp);
-      else if (i >= b - ramp) w = 0.5 - 0.5 * Math.cos(Math.PI * (b - 1 - i) / ramp);
-      f = v * Math.max(0, 1 + gain * w);
-    }
-    out[i] = y[i] * f;
-  }
+  if (hasAcc) { a = base + Math.round(acc.s * len); b = base + Math.round(acc.e * len); ramp = accentRamp(b - a, fs, acc.k); gain = acc.g / 100; }
+  for (let i = 0; i < y.length; i++) out[i] = y[i] * v * (hasAcc ? Math.max(0, 1 + gain * accentWeight(i, a, b, ramp)) : 1);
   return out;
 }
 
@@ -1979,7 +2120,7 @@ const GUIDE_COLOR = '#f59e0b';
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const S = {
   bank: null, tracks: [], sel: 0, selNote: null, mode: 'scroll',
-  bpm: 120, measures: 16, grid: 0.25, ppb: 40, minMidi: 36, maxMidi: 84,
+  bpm: 120, measures: 16, grid: 0.25, ppb: 40, minMidi: 36, maxMidi: 96,
   songOffset: 0, accompShift: 0, accOrig: null, accBuf: null, guideBuf: null, guide: null,
   vp: Object.assign({}, DEF), cache: new Map(), unitCache: new Map(), undo: [], mix: mixDefault(), mixGraph: null,
   startBeat: 0, playBeat: 0, playing: false, srcs: [], raf: 0, playCtx0: 0, playFrom: 0, playEnd: 0,
@@ -2113,6 +2254,20 @@ function drawRoll() {
       pen = true;
     }
     g.stroke(); g.globalAlpha = 1;
+    if (S.guide.cE) {                      // 소리 크기와 목소리 유무를 보여 주는 띠
+      const wpx = Math.max(1.5, S.guide.cStep * S.bpm / 60 * S.ppb);
+      g.globalAlpha = 0.9;
+      for (let i = 0; i < S.guide.cT.length; i++) {
+        const x = beatToX(beatOf(S.guide.cT[i] + S.songOffset));
+        if (x < KEY_W - 3) continue;
+        if (x > W + 3) break;
+        const e = S.guide.cE[i]; if (e <= 0.02) continue;
+        const hh = Math.max(2, 14 * e);
+        g.fillStyle = S.guide.cV[i] ? GUIDE_COLOR : '#9ca3af';
+        g.fillRect(x, RULER_H + 14 - hh, wpx, hh);
+      }
+      g.globalAlpha = 1;
+    }
   }
   // 트랙의 노트
   S.tracks.forEach((t, ti) => {
@@ -2367,6 +2522,7 @@ function syncNoteGain() {
   set('sAccS', a ? Math.round(a.s * 100) : 20, v => v + '%');
   set('sAccE', a ? Math.round(a.e * 100) : 60, v => v + '%');
   set('sAccG', a ? a.g : 0, v => (v > 0 ? '+' : '') + v + '%');
+  set('sAccK', a && a.k != null ? Math.round(a.k * 100) : 60, v => v + '%');
 }
 // 선택한 노트의 음량/강세를 슬라이더 값으로 바꾼다
 let gainUndo = false;
@@ -2376,12 +2532,12 @@ function applyNoteGainUI() {
   if (!gainUndo) { pushUndo(); gainUndo = true; }
   const vol = +$('sNoteVol').value;
   if (vol === 100) delete n.vol; else n.vol = vol;
-  const acc = cleanAccent({ s: +$('sAccS').value / 100, e: +$('sAccE').value / 100, g: +$('sAccG').value });
+  const acc = cleanAccent({ s: +$('sAccS').value / 100, e: +$('sAccE').value / 100, g: +$('sAccG').value, k: +$('sAccK').value / 100 });
   if (acc) n.acc = acc; else delete n.acc;
   tr.dirty = true; drawRoll();
   return true;
 }
-['sNoteVol:v_sNoteVol:%', 'sAccS:v_sAccS:%', 'sAccE:v_sAccE:%', 'sAccG:v_sAccG:g'].forEach(spec => {
+['sNoteVol:v_sNoteVol:%', 'sAccS:v_sAccS:%', 'sAccE:v_sAccE:%', 'sAccG:v_sAccG:g', 'sAccK:v_sAccK:%'].forEach(spec => {
   const [id, vid, kind] = spec.split(':'), el = $(id);
   el.addEventListener('input', () => {
     const v = +el.value; $(vid).textContent = kind === 'g' ? (v > 0 ? '+' : '') + v + '%' : v + '%';
@@ -2483,13 +2639,12 @@ function decodeUnit(u) {
   }
   return a;
 }
-function synthNote(note) {
+// 이어지는 노트 묶음(프레이즈) 전체를 한 번에 합성한다. 노트별 크기·음량·강세는 renderTrack 이 곡선으로 곱한다.
+function synthNote(ph) {
   const vp = S.vp;
-  const r = applyParams(note, { pitch: 0, formant: vp.formant, aperiodic: vp.aperiodic, flatten: 0, smooth: vp.smooth, hold: vp.hold, bits: 16, div: 1 });
-  const y = worldSynth(note, r);
-  let pk = 0; for (let i = 0; i < y.length; i++) { const v = Math.abs(y[i]); if (v > pk) pk = v; }
-  const g = pk > 0 ? note.peak / pk : 1, out = new Float32Array(y.length);
-  for (let i = 0; i < y.length; i++) out[i] = y[i] * g;
+  const r = applyParams(ph, { pitch: 0, formant: vp.formant, aperiodic: vp.aperiodic, flatten: 0, smooth: vp.smooth, hold: vp.hold, bits: 16, div: 1 });
+  const y = worldSynth(ph, r), out = new Float32Array(y.length);
+  for (let i = 0; i < y.length; i++) out[i] = y[i];
   return out;
 }
 const lastNoteEnd = () => S.tracks.reduce((m, t) => t.notes.reduce((a, n) => Math.max(a, n.start + n.dur), m), 0);
@@ -2694,13 +2849,19 @@ async function decodeFile(f) {
 }
 async function resampleMono(buf, rate) {
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  const oc = new OAC(1, Math.ceil(buf.duration * rate), rate);
-  const s = oc.createBufferSource(); s.buffer = buf; s.connect(oc.destination); s.start(0);
-  return (await oc.startRendering()).getChannelData(0);
+  let last = null;
+  for (const r of [rate, 22050, 44100]) {            // 일부 기기는 낮은 샘플레이트를 못 쓴다
+    try {
+      const oc = new OAC(1, Math.ceil(buf.duration * r), r);
+      const src = oc.createBufferSource(); src.buffer = buf; src.connect(oc.destination); src.start(0);
+      return { x: (await oc.startRendering()).getChannelData(0), rate: r };
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('음원을 변환하지 못했습니다.');
 }
 function fileInfo() {
   $('sFileInfo').textContent = '반주: ' + (S.accOrig ? S.accOrig.duration.toFixed(0) + '초' + (S.accompShift ? ', 키 ' + (S.accompShift > 0 ? '+' : '') + S.accompShift : '') : '없음') +
-    ' / 원곡: ' + (S.guideBuf ? S.guideBuf.duration.toFixed(0) + '초' + (S.guide ? ', 음표 후보 ' + S.guide.notes.length + '개' : ', 아직 분석 전') : '없음');
+    ' / 가이드 음원: ' + (S.guideBuf ? S.guideBuf.duration.toFixed(0) + '초' + (S.guide ? ', 음표 후보 ' + S.guide.notes.length + '개' : ', 아직 분석 전') : '없음');
 }
 async function applyAccShift(target, moveNotes) {
   const delta = target - S.accompShift;
@@ -2741,26 +2902,46 @@ $('sAcc').addEventListener('change', guard(async e => {
 }));
 $('sGuide').addEventListener('change', guard(async e => {
   const f = e.target.files[0]; if (!f) return;
-  msg('원곡을 불러오는 중...');
+  msg('가이드용 음원을 불러오는 중...');
   S.guideBuf = await decodeFile(f); S.guide = null;
-  fitTimeline(); fileInfo(); drawRoll(); msg('원곡을 불러왔습니다. "원곡에서 음높이 추출"을 눌러 주세요.');
+  fitTimeline(); fileInfo(); drawRoll(); msg('가이드용 음원을 불러왔습니다. "음원에서 음높이 추출"을 눌러 주세요.');
 }));
 $('sGuideTau').addEventListener('input', () => { $('v_sGuideTau').textContent = $('sGuideTau').value + '%'; });
 
+// 가이드 화면으로 이동: 목소리 음역 가운데로 세로 이동, 첫 음표 근처로 가로 이동
+function focusGuide() {
+  if (!S.guide || !S.guide.notes.length) return;
+  const wrap = $('rollWrap'), notes = S.guide.notes;
+  const mids = notes.map(q => q.midi + S.accompShift).sort((a, b) => a - b), med = mids[mids.length >> 1];
+  S.ppb = Math.max(3, Math.min(60, (wrap.clientWidth - KEY_W - 4) / Math.min(totalBeats(), 32)));
+  layoutRoll();
+  wrap.scrollLeft = Math.max(0, (beatOf(notes[0].t0 + S.songOffset) - 2) * S.ppb);
+  wrap.scrollTop = Math.max(0, RULER_H + (S.maxMidi - Math.max(S.minMidi, Math.min(S.maxMidi, med))) * ROW_H + ROW_H / 2 - S.vh / 2);
+  drawRoll();
+}
+$('sGuideKind').addEventListener('change', () => {
+  const vocal = $('sGuideKind').value === 'vocal';
+  $('sGuideInstRow').hidden = vocal;
+  $('sGuideTau').value = vocal ? 25 : 30; $('v_sGuideTau').textContent = $('sGuideTau').value + '%';
+});
 $('sGuideRun').addEventListener('click', guard(async () => {
-  if (!S.guideBuf) { msg('먼저 원곡 파일을 선택하세요.'); return; }
-  const method = $('sGuideMethod').value, useInst = $('sGuideUseInst').checked && !!S.accOrig;
-  if (method === 'world' && !M) { msg('WORLD 엔진이 아직 없습니다.'); return; }
-  const rate = 16000, fmin = +$('sGmin').value, fmax = +$('sGmax').value, tau = +$('sGuideTau').value / 100;
-  msg('원곡 준비 중...'); await tick();
-  let x = await resampleMono(S.guideBuf, rate), info = '';
-  if (useInst) {
-    msg('반주와 맞추는 중...'); await tick();
-    const inst = await resampleMono(S.accOrig, rate);
-    const r = removeInstrumental(x, inst, { fs: rate, maxLagSec: 3 });
-    x = r.res;
-    info = '반주를 빼서 보컬을 남겼습니다 (어긋남 ' + (r.lag / rate * 1000).toFixed(0) + 'ms, 일치도 ' + r.rho.toFixed(2) + '). ' +
-      (r.rho < 0.15 ? '일치도가 낮습니다. 반주가 원곡과 같은 곡의 보컬 없는 버전이 아닌 것 같습니다. 이 경우 "반주로 보컬 분리"를 끄고 다시 해 보세요. ' : '');
+  if (!S.guideBuf) { msg('먼저 가이드용 음원 파일을 선택하세요.'); return; }
+  const kind = $('sGuideKind').value, method = $('sGuideMethod').value;
+  if (method === 'world' && !M) { msg('WORLD 엔진이 아직 없습니다. "멜로디 추출" 방식을 쓰거나, 빌드가 끝난 뒤 다시 해 보세요.'); return; }
+  const fmin = +$('sGmin').value, fmax = +$('sGmax').value, tau = +$('sGuideTau').value / 100;
+  msg('음원 준비 중...'); await tick();
+  const rd = await resampleMono(S.guideBuf, 16000);
+  let x = rd.x, info = '';
+  const rate = rd.rate;
+  if (kind === 'mix' && $('sGuideUseInst').checked) {           // 보컬만 있는 음원일 때는 절대 반주를 빼지 않는다
+    if (!S.accOrig) info = '반주 파일이 없어서 반주 빼기는 건너뛰었습니다. ';
+    else {
+      msg('반주와 맞추는 중...'); await tick();
+      const ri = await resampleMono(S.accOrig, rate);
+      const r = removeInstrumental(x, ri.x, { fs: rate, maxLagSec: 3 });
+      if (r.rho >= 0.2) { x = r.res; info = '반주를 빼서 보컬을 남겼습니다 (어긋남 ' + (r.lag / rate * 1000).toFixed(0) + 'ms, 일치도 ' + r.rho.toFixed(2) + '). '; }
+      else info = '반주가 원곡과 잘 맞지 않아(일치도 ' + r.rho.toFixed(2) + ') 반주 빼기는 건너뛰고 원곡 그대로 분석했습니다. ';
+    }
   }
   let f0, hop, notes;
   if (method === 'melody') {
@@ -2778,16 +2959,28 @@ $('sGuideRun').addEventListener('click', guard(async () => {
     }
     notes = segmentPitch(f0, hop);
   }
-  const stp = Math.max(1, Math.round(0.025 / hop)), nC = Math.floor(f0.length / stp), cT = new Float32Array(nC), cM = new Float32Array(nC);
+  // 화면 표시용: 25ms 간격의 음높이 선, 목소리 유무, 소리 크기
+  const stp = Math.max(1, Math.round(0.025 / hop)), nC = Math.floor(f0.length / stp);
+  const cT = new Float32Array(nC), cM = new Float32Array(nC), cV = new Uint8Array(nC), cE = new Float32Array(nC), rr = new Float32Array(nC);
   let voiced = 0;
   for (let i = 0; i < f0.length; i++) if (f0[i] > 0) voiced++;
-  for (let i = 0; i < nC; i++) { cT[i] = i * stp * hop; const f = f0[i * stp]; cM[i] = f > 0 ? hzToMidi(f) : NaN; }
-  S.guide = { notes, cT, cM };
-  fitTimeline(); fileInfo(); zoomFit(); drawRoll();
-  const mids = notes.map(q => q.midi);
-  msg(info + '목소리가 있는 구간 ' + Math.round(100 * voiced / Math.max(1, f0.length)) + '%, 음표 후보 ' + notes.length + '개' +
-    (mids.length ? ' (음역 ' + noteName(Math.round(Math.min(...mids))) + '~' + noteName(Math.round(Math.max(...mids))) + ')' : '') +
-    '. 주황색으로 표시됩니다. 틀린 음표는 "노트 지우개" 모드로 지울 수 있고, 위치가 어긋나면 반주 시작 위치와 BPM을 맞춰 주세요.');
+  const nW = Math.max(1, Math.round(stp * hop * rate));
+  for (let i = 0; i < nC; i++) {
+    cT[i] = i * stp * hop; const f = f0[i * stp];
+    cM[i] = f > 0 ? hzToMidi(f) : NaN; cV[i] = f > 0 ? 1 : 0;
+    const st = Math.round(cT[i] * rate); let q = 0, c = 0;
+    for (let k = st; k < Math.min(x.length, st + nW); k++) { q += x[k] * x[k]; c++; }
+    rr[i] = c ? Math.sqrt(q / c) : 0;
+  }
+  const srt = Float32Array.from(rr).sort(), ref = srt[Math.floor(srt.length * 0.95)] || 1;
+  for (let i = 0; i < nC; i++) cE[i] = Math.min(1, rr[i] / ref);
+  S.guide = { notes, cT, cM, cV, cE, cStep: stp * hop };
+  fitTimeline(); fileInfo(); focusGuide();
+  const pct = Math.round(100 * voiced / Math.max(1, f0.length)), mids = notes.map(q => q.midi);
+  msg(info + '목소리가 있는 구간 ' + pct + '%, 음표 후보 ' + notes.length + '개' +
+    (mids.length ? ' (음역 ' + noteName(Math.round(Math.min(...mids))) + '~' + noteName(Math.round(Math.max(...mids))) + ')' : '') + '. 주황색으로 표시됩니다.' +
+    (pct < 3 ? ' 목소리를 거의 찾지 못했습니다. 민감도를 낮추거나(10~20%) 최저/최고 음높이를 넓혀 보세요. 파일이 너무 조용하거나 잡음이 심해도 그럴 수 있습니다.'
+      : ' 틀린 음표는 "노트 지우개"로 지우고, 위치가 어긋나면 BPM과 시작 위치(초)를 맞춰 주세요.'));
 }));
 $('sGuideCopy').addEventListener('click', guard(() => {
   const tr = curTrack();
