@@ -61,16 +61,17 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
   </div>
 
   <div class="card">
-    <h2>2. 반주, 원곡 (선택)</h2>
-    <div class="sub">반주 파일 (보컬이 없는 음원)</div>
-    <input type="file" id="sAcc" accept="audio/*">
+    <h2>2. 오디오 트랙, 가이드 (선택)</h2>
+    <div class="sub">오디오 파일 추가 (반주, 음원 등. 여러 개를 한꺼번에 고를 수 있습니다)</div>
+    <input type="file" id="sAudioAdd" accept="audio/*" multiple>
+    <div class="sub">추가한 파일은 아래 피아노롤 카드의 트랙 목록에 오디오 트랙으로 나타나고, 파형이 피아노롤 아래쪽에 표시됩니다.</div>
     <div class="sub" style="margin-top:8px">가이드용 음원 (목소리 부분과 음높이를 주황색으로 표시합니다)</div>
     <input type="file" id="sGuide" accept="audio/*">
     <div id="sFileInfo" class="sub" style="margin-top:6px"></div>
     <div class="row" style="margin-top:8px">
       <label class="sub">이 음원은<select id="sGuideKind"><option value="vocal" selected>보컬만 있는 음원 (가장 정확)</option><option value="mix">반주가 섞인 원곡</option></select></label>
     </div>
-    <label class="sub" id="sGuideInstRow" hidden><input type="checkbox" id="sGuideUseInst" checked> 반주 파일을 빼서 보컬만 남긴 뒤 분석 (반주가 원곡과 같은 곡의 보컬 없는 버전일 때만 도움이 됩니다)</label>
+    <label class="sub" id="sGuideInstRow" hidden><input type="checkbox" id="sGuideUseInst" checked> 선택한 오디오 트랙(없으면 첫 번째)을 원곡에서 빼서 보컬만 남긴 뒤 분석 (같은 곡의 반주일 때만 도움이 됩니다)</label>
     <div class="row" style="margin-top:8px">
       <label class="sub">추출 방식<select id="sGuideMethod"><option value="melody" selected>멜로디 추출 (추천)</option><option value="world">WORLD (깨끗한 보컬용)</option></select></label>
     </div>
@@ -85,15 +86,14 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
     <button class="primary" id="sGuideRun">음원에서 음높이 추출</button>
     <button id="sGuideCopy">가이드를 선택한 트랙의 노트로 만들기</button>
     <div class="slider" style="margin-top:10px">
-      <div class="top"><span>반주 키 변환 (반음)</span><span id="v_sKey">0</span></div>
+      <div class="top"><span>오디오 트랙 키 변환 (반음)</span><span id="v_sKey">0</span></div>
       <input type="range" id="sKey" min="-12" max="12" step="1" value="0">
     </div>
     <label class="sub"><input type="checkbox" id="sKeyNotes" checked> 키를 바꿀 때 노트와 가이드도 같이 이동</label><br>
     <button class="primary" id="sKeyApply">키 변환 적용</button>
     <div class="sub">긴 곡은 키 변환에 몇 분이 걸릴 수 있습니다. 화면을 켜 둔 채로 기다려 주세요.</div>
     <div class="row" style="margin-top:8px">
-      <label class="sub">반주 시작 위치(초)<input type="number" id="sOffset" value="0" step="0.1"></label>
-      <label class="sub">반주 볼륨<input type="range" id="sAccGain" min="0" max="150" value="80"></label>
+      <label class="sub">곡 시작 위치(초) (가이드와 모든 오디오 트랙을 함께 옮깁니다)<input type="number" id="sOffset" value="0" step="0.1"></label>
     </div>
     <label class="sub"><input type="checkbox" id="sOrigOn"> 재생할 때 가이드 음원도 같이 들려주기 (참고용)</label>
   </div>
@@ -113,6 +113,9 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
       <button id="sUndo">되돌리기</button>
     </div>
     <div id="sModeHint" class="sub"></div>
+    <div class="row" style="margin-top:8px">
+      <label class="sub">건반 소리 (왼쪽 건반을 누르면 그 음이 들립니다)<select id="sKeySound"><option value="vocal" selected>보컬 (보이스뱅크)</option><option value="tone">악기음</option></select></label>
+    </div>
     <div class="row" style="margin-top:8px">
       <label class="sub">BPM<input type="number" id="sBpm" value="120" min="30" max="300"></label>
       <label class="sub">마디 수<input type="number" id="sMeasures" value="16" min="1" max="200"></label>
@@ -1067,7 +1070,7 @@ function encodeWavPcm16(chs, fs) {
 // ---- 프로젝트 저장 형식 ----
 function projectToJSON(S) {
   return {
-    version: 1, bpm: S.bpm, measures: S.measures, grid: S.grid, songOffset: S.songOffset, accompShift: S.accompShift, vp: S.vp, mix: S.mix || mixDefault(),
+    version: 1, bpm: S.bpm, measures: S.measures, grid: S.grid, songOffset: S.songOffset, accompShift: S.accompShift, vp: S.vp, mix: S.mix || mixDefault(), audio: audioToJSON(S.audio || []),
     tracks: S.tracks.map(t => ({ name: t.name, color: t.color, mute: t.mute, gain: t.gain, pan: t.pan || 0,
       notes: t.notes.map(n => {
         const o = { start: n.start, dur: n.dur, pitch: n.pitch, lyric: n.lyric };
@@ -1083,7 +1086,7 @@ function projectFromJSON(j) {
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   return {
     bpm: Math.max(30, Math.min(300, num(j.bpm, 120))), measures: Math.max(1, Math.min(200, Math.round(num(j.measures, 16)))),
-    grid: num(j.grid, 0.25), songOffset: num(j.songOffset, 0), accompShift: Math.round(num(j.accompShift, 0)), vp: j.vp || null, mix: mixFromJSON(j.mix),
+    grid: num(j.grid, 0.25), songOffset: num(j.songOffset, 0), accompShift: Math.round(num(j.accompShift, 0)), vp: j.vp || null, mix: mixFromJSON(j.mix), audio: audioFromJSON(j.audio),
     tracks: j.tracks.map((t, i) => ({
       name: String(t.name || '트랙 ' + (i + 1)), color: t.color || '#6366f1', mute: !!t.mute, gain: num(t.gain, 1), pan: Math.max(-1, Math.min(1, num(t.pan, 0))), buf: null, dirty: true,
       notes: (t.notes || []).map(n => {
@@ -1469,6 +1472,24 @@ function makeReverbIR(rate, seconds, damp) {
   };
   return { l: mk(12345), r: mk(67890) };
 }
+// ---- 오디오 트랙 (반주, 음원 파일) ----
+// 파형을 그리기 위해 res 초마다 가장 큰 소리 크기를 구한다
+function computePeaks(chs, rate, res) {
+  const len = chs[0].length, step = Math.max(1, Math.round(rate * res)), n = Math.ceil(len / step), out = new Float32Array(n);
+  for (const x of chs) for (let i = 0; i < n; i++) {
+    let m = out[i]; const e = Math.min(len, (i + 1) * step);
+    for (let k = i * step; k < e; k++) { const v = x[k] < 0 ? -x[k] : x[k]; if (v > m) m = v; }
+    out[i] = m;
+  }
+  return out;
+}
+function audioToJSON(list) { return list.map(a => ({ name: a.name, offset: a.offset, gain: a.gain, pan: a.pan, mute: !!a.mute, key: a.key !== false })); }
+function audioFromJSON(arr) {
+  if (!Array.isArray(arr)) return [];
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+  return arr.filter(a => a && typeof a.name === 'string').map(a => ({ name: a.name, offset: Math.max(-600, Math.min(600, num(a.offset, 0))), gain: Math.max(0, Math.min(1.5, num(a.gain, 0.8))),
+    pan: Math.max(-1, Math.min(1, num(a.pan, 0))), mute: !!a.mute, key: a.key !== false }));
+}
 // ===== STUDIO-PURE-END =====
 
 
@@ -1551,7 +1572,7 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 const S = {
   bank: null, tracks: [], sel: 0, selNote: null, mode: 'scroll',
   bpm: 120, measures: 16, grid: 0.25, ppb: 40, minMidi: 36, maxMidi: 96,
-  songOffset: 0, accompShift: 0, accOrig: null, accBuf: null, guideBuf: null, guide: null,
+  songOffset: 0, accompShift: 0, audio: [], selAudio: -1, pendingAudio: {}, keyDown: -1, guideBuf: null, guide: null,
   vp: Object.assign({}, DEF), cache: new Map(), unitCache: new Map(), undo: [], mix: mixDefault(), mixGraph: null,
   startBeat: 0, playBeat: 0, playing: false, srcs: [], raf: 0, playCtx0: 0, playFrom: 0, playEnd: 0,
   vw: 0, vh: 0, dpr: 1, drag: null, saveTimer: 0, inited: false
@@ -1629,7 +1650,7 @@ function zoomFit() {
 // 곡 길이에 맞춰 마디 수를 늘린다
 function fitTimeline() {
   let dur = 0;
-  if (S.accBuf) dur = Math.max(dur, S.accBuf.duration);
+  S.audio.forEach(a => { dur = Math.max(dur, a.orig.duration + Math.max(0, a.offset)); });
   if (S.guideBuf) dur = Math.max(dur, S.guideBuf.duration);
   if (!dur) return;
   const m = fitMeasures(dur, S.songOffset, S.bpm);
@@ -1663,6 +1684,18 @@ function drawRoll() {
     g.fillStyle = isBar ? fg : line; g.globalAlpha = isBar ? 0.5 : (isBeat ? 0.8 : 0.35);
     g.fillRect(x, RULER_H, 1, H - RULER_H); g.globalAlpha = 1;
   }
+  // 오디오 트랙 파형 (아래쪽에 겹쳐서 표시, 최대 4개)
+  S.audio.slice(0, 4).forEach((a, k) => {
+    const yb = H - 4 - k * 24, hh = 20, res = 0.02, per = Math.max(1, Math.ceil((60 / S.bpm / S.ppb) / res)), start = S.songOffset + a.offset;
+    g.fillStyle = a.mute ? '#9ca3af' : a.color; g.globalAlpha = a === curAudio() ? 0.8 : 0.42;
+    for (let x = KEY_W; x < W; x++) {
+      const t = xToBeat(x) * 60 / S.bpm - start; if (t < 0) continue;
+      const i0 = Math.floor(t / res); if (i0 >= a.peaks.length) break;
+      let m = 0; for (let i = i0; i < Math.min(a.peaks.length, i0 + per); i++) if (a.peaks[i] > m) m = a.peaks[i];
+      const h = Math.max(1, Math.min(1, m) * hh); g.fillRect(x, yb - h, 1, h);
+    }
+    g.globalAlpha = 1;
+  });
   // 원곡 가이드 (주황색)
   if (S.guide) {
     g.fillStyle = GUIDE_COLOR; g.globalAlpha = 0.55;
@@ -1769,6 +1802,7 @@ function drawRoll() {
     const black = [1, 3, 6, 8, 10].includes(m % 12);
     g.fillStyle = black ? fg : card; g.globalAlpha = black ? 0.8 : 1;
     g.fillRect(0, y, KEY_W - 1, ROW_H - 1); g.globalAlpha = 1;
+    if (S.keyDown === m) { g.fillStyle = '#6366f1'; g.globalAlpha = 0.9; g.fillRect(0, y, KEY_W - 1, ROW_H - 1); g.globalAlpha = 1; }
     if (m % 12 === 0) { g.fillStyle = fg; g.font = '10px system-ui,sans-serif'; g.fillText('C' + (Math.floor(m / 12) - 1), 4, y + ROW_H / 2); }
   }
   g.fillStyle = card; g.fillRect(0, 0, KEY_W, RULER_H);
@@ -1825,8 +1859,14 @@ function deleteSelected() {
 }
 
 $('roll').addEventListener('pointerdown', e => {
-  if (S.mode === 'scroll') return;
   const { x, y } = evPos(e);
+  if (x < KEY_W && y > RULER_H) {                      // 왼쪽 건반: 어느 모드에서든 누르면 그 음이 들린다
+    const m = clampPitch(Math.round(yToPitchF(y)));
+    S.keyDown = m; S.drag = { type: 'key', m };
+    if (S.mode !== 'scroll') { e.preventDefault(); try { $('roll').setPointerCapture(e.pointerId); } catch (_) {} }
+    playKey(m); drawRoll(); return;
+  }
+  if (S.mode === 'scroll') return;
   if (y < RULER_H) { S.startBeat = Math.max(0, snap(xToBeat(x), 'round')); drawRoll(); return; }
   if (x < KEY_W) return;
   const tr = curTrack();
@@ -1860,6 +1900,11 @@ $('roll').addEventListener('pointerdown', e => {
 $('roll').addEventListener('pointermove', e => {
   const d = S.drag; if (!d) return;
   const tr = curTrack(), { x, y } = evPos(e), beat = xToBeat(x), pf = yToPitchF(y);
+  if (d.type === 'key') {                              // 건반 위를 미끄러지듯 지나가면 음이 바뀐다
+    const m = clampPitch(Math.round(pf));
+    if (m !== d.m && y > RULER_H) { d.m = m; S.keyDown = m; playKey(m); drawRoll(); }
+    return;
+  }
   if (d.type === 'new') d.n.dur = Math.max(S.grid, snap(beat - d.n.start, 'ceil'));
   else if (d.type === 'resize') { touchUndo(d); d.n.dur = Math.max(S.grid, snap(beat - d.n.start, 'round')); }
   else if (d.type === 'move') { touchUndo(d); d.n.start = Math.max(0, snap(beat - d.db, 'round')); d.n.pitch = clampPitch(Math.round(pf - d.dp)); }
@@ -1871,6 +1916,7 @@ $('roll').addEventListener('pointermove', e => {
 function endDrag() {
   const d = S.drag; S.drag = null;
   if (!d) return;
+  if (d.type === 'key') { S.keyDown = -1; drawRoll(); return; }
   const tr = curTrack();
   if (d.type === 'pitch' && d.lo != null && d.hi > d.lo) smoothOffsets(tr.pts, d.lo - 0.01, d.hi + 0.01, 2);
   markDirty(tr); refreshNotePanel();
@@ -1898,6 +1944,35 @@ function renderTrackBar() {
     const pn = document.createElement('input'); pn.type = 'range'; pn.min = '-100'; pn.max = '100'; pn.value = String(Math.round((t.pan || 0) * 100)); pn.title = '왼쪽 ↔ 오른쪽';
     pn.oninput = () => { t.pan = +pn.value / 100; if (t._pan) t._pan.pan.value = t.pan; scheduleSave(); };
     pr.append(pl, pn); box.appendChild(pr);
+  });
+  const hd = document.createElement('div'); hd.className = 'sub'; hd.style.marginTop = '10px';
+  hd.textContent = S.audio.length ? '오디오 트랙 (반주, 음원)' : '오디오 트랙이 없습니다. 위의 "오디오 파일 추가"로 반주나 음원을 넣으세요.';
+  box.appendChild(hd);
+  S.audio.forEach((a, i) => {
+    const row = document.createElement('div'); row.className = 'row'; row.style.marginBottom = '4px';
+    const b = document.createElement('button'); b.className = 'chip' + (i === S.selAudio ? ' sel' : ''); b.textContent = '♪ ' + a.name; b.style.borderLeft = '6px solid ' + a.color;
+    b.onclick = () => { S.selAudio = i; renderTrackBar(); drawRoll(); };
+    const lab = document.createElement('label'); lab.className = 'sub'; lab.style.flex = '0 0 auto';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = a.mute; cb.style.width = 'auto';
+    cb.onchange = () => { a.mute = cb.checked; drawRoll(); };
+    lab.append(cb, ' 음소거');
+    const gr = document.createElement('input'); gr.type = 'range'; gr.min = '0'; gr.max = '150'; gr.value = String(Math.round(a.gain * 100)); gr.title = '볼륨';
+    gr.oninput = () => { a.gain = +gr.value / 100; scheduleSave(); };
+    row.append(b, lab, gr); box.appendChild(row);
+    const r2 = document.createElement('div'); r2.className = 'row'; r2.style.marginBottom = '8px';
+    const pl = document.createElement('span'); pl.className = 'sub'; pl.style.flex = '0 0 auto'; pl.textContent = '좌우';
+    const pn = document.createElement('input'); pn.type = 'range'; pn.min = '-100'; pn.max = '100'; pn.value = String(Math.round((a.pan || 0) * 100));
+    pn.oninput = () => { a.pan = +pn.value / 100; if (a._pan) a._pan.pan.value = a.pan; scheduleSave(); };
+    const ol = document.createElement('span'); ol.className = 'sub'; ol.style.flex = '0 0 auto'; ol.textContent = '시작(초)';
+    const off = document.createElement('input'); off.type = 'number'; off.step = '0.1'; off.value = String(a.offset); off.style.maxWidth = '80px';
+    off.onchange = () => { a.offset = +off.value || 0; fitTimeline(); scheduleSave(); drawRoll(); };
+    const kl = document.createElement('label'); kl.className = 'sub'; kl.style.flex = '0 0 auto';
+    const kc = document.createElement('input'); kc.type = 'checkbox'; kc.checked = a.key; kc.style.width = 'auto'; kc.title = '키 변환을 이 트랙에도 적용';
+    kc.onchange = guard(async () => { a.key = kc.checked; msg('키를 맞추는 중...'); await refreshAudioKey(a); msg(''); drawRoll(); });
+    kl.append(kc, ' 키 따름');
+    const del = document.createElement('button'); del.textContent = '삭제'; del.style.flex = '0 0 auto';
+    del.onclick = () => { if (confirm('오디오 트랙 "' + a.name + '"을 지울까요?')) removeAudioTrack(i); };
+    r2.append(pl, pn, ol, off, kl, del); box.appendChild(r2);
   });
 }
 $('sTrackAdd').addEventListener('click', () => {
@@ -2068,16 +2143,18 @@ function synthNote(ph) {
 }
 const lastNoteEnd = () => S.tracks.reduce((m, t) => t.notes.reduce((a, n) => Math.max(a, n.start + n.dur), m), 0);
 const vocalTotalSec = () => secOf(Math.max(totalBeats(), lastNoteEnd() + 1));
-const playTotalSec = () => Math.max(vocalTotalSec(), S.accBuf ? S.accBuf.duration + S.songOffset : 0);
+const playTotalSec = () => S.audio.reduce((m, a) => Math.max(m, a.buf.duration + S.songOffset + a.offset), vocalTotalSec());
 const hasLyrics = () => S.tracks.some(t => t.notes.some(n => n.lyric));
 
 async function renderAllTracks() {
+  S.tracks.forEach(t => { if (!t.notes.some(n => n.lyric)) { t.buf = null; t.ab = null; t.dirty = false; } });   // 가사 있는 노트가 없으면 예전에 만든 소리도 남기지 않는다
   if (!hasLyrics()) return;
   if (!M) throw new Error('WORLD 엔진이 아직 없습니다. 빌드가 끝나야 합니다.');
   if (!S.bank) throw new Error('먼저 보이스뱅크를 불러오세요.');
   const fsB = S.bank.meta.fs, total = vocalTotalSec(), skipped = new Set();
   for (let i = 0; i < S.tracks.length; i++) {
     const t = S.tracks[i];
+    if (!t.notes.some(n => n.lyric)) continue;
     if (!t.dirty && t.buf && t.buf.length === Math.ceil(total * fsB)) continue;
     msg('합성 중... 트랙 ' + (i + 1) + '/' + S.tracks.length);
     const r = await renderTrack({ notes: t.notes, pts: t.pts, bpm: S.bpm, fsOut: fsB, totalSec: total, getUnit, decodeUnit, synth: synthNote, cache: S.cache, vpKey: vpKey(), yieldFn: yieldUI });
@@ -2190,7 +2267,7 @@ function connectSources(c, fromSec, when, withOriginal) {
     srcs.push(s);
   };
   S.tracks.forEach(t => { if (!t.mute && t.buf) add(trackAB(t), 0, t.gain, G.vIn, t); });
-  if (S.accBuf) add(S.accBuf, S.songOffset, +$('sAccGain').value / 100, G.aIn);
+  S.audio.forEach(a => { if (!a.mute && a.buf) add(a.buf, S.songOffset + a.offset, a.gain, G.aIn, a); });
   if (withOriginal && S.guideBuf) add(S.guideBuf, S.songOffset, 0.6, c.destination);
   return srcs;
 }
@@ -2219,7 +2296,7 @@ function startPlay(beat) {
 $('sPlay').addEventListener('click', guard(async () => {
   ensureCtx();
   await renderAllTracks();
-  if (!S.accBuf && !hasLyrics() && !($('sOrigOn').checked && S.guideBuf)) { msg('재생할 내용이 없습니다. 노트에 가사를 넣거나 반주를 불러오세요.'); return; }
+  if (!S.audio.length && !hasLyrics() && !($('sOrigOn').checked && S.guideBuf)) { msg('재생할 내용이 없습니다. 노트에 가사를 넣거나 오디오 파일을 추가하세요.'); return; }
   startPlay(S.startBeat);
 }));
 $('sStop').addEventListener('click', stopPlay);
@@ -2278,27 +2355,47 @@ async function resampleMono(buf, rate) {
   }
   throw last || new Error('음원을 변환하지 못했습니다.');
 }
+// ---------- 오디오 트랙 (반주, 음원 파일) ----------
+const AUDIO_COLORS = ['#38bdf8', '#34d399', '#f472b6', '#fbbf24', '#a78bfa', '#fb923c'];
+let audioSeq = 0;
+const curAudio = () => S.audio[S.selAudio] || null;
+const guideInstBuf = () => { const a = curAudio() || S.audio[0]; return a ? a.orig : null; };   // 원곡에서 뺄 반주: 선택한 오디오 트랙(없으면 첫 번째)
 function fileInfo() {
-  $('sFileInfo').textContent = '반주: ' + (S.accOrig ? S.accOrig.duration.toFixed(0) + '초' + (S.accompShift ? ', 키 ' + (S.accompShift > 0 ? '+' : '') + S.accompShift : '') : '없음') +
+  $('sFileInfo').textContent = '오디오 트랙: ' + (S.audio.length ? S.audio.map(a => a.name).join(', ') : '없음') + (S.accompShift ? ' (키 ' + (S.accompShift > 0 ? '+' : '') + S.accompShift + ')' : '') +
     ' / 가이드 음원: ' + (S.guideBuf ? S.guideBuf.duration.toFixed(0) + '초' + (S.guide ? ', 음표 후보 ' + S.guide.notes.length + '개' : ', 아직 분석 전') : '없음');
 }
-async function applyAccShift(target, moveNotes) {
-  const delta = target - S.accompShift;
-  if (S.accOrig) {
-    if (target === 0) S.accBuf = S.accOrig;
-    else {
-      const ab = S.accOrig, chs = [];
-      for (let c = 0; c < ab.numberOfChannels; c++) {
-        chs.push(await pitchShiftChannel(ab.getChannelData(c), target, {
-          onProgress: p => msg('키 변환 중... 채널 ' + (c + 1) + '/' + ab.numberOfChannels + ' ' + Math.round(p * 100) + '% (긴 곡은 몇 분 걸릴 수 있습니다)'),
-          yieldFn: yieldUI
-        }));
-      }
-      const nb = ctx.createBuffer(ab.numberOfChannels, ab.length, ab.sampleRate);
-      chs.forEach((y, c) => nb.copyToChannel(y, c));
-      S.accBuf = nb;
-    }
+async function shiftBuffer(ab, semis, label) {
+  const chs = [];
+  for (let c = 0; c < ab.numberOfChannels; c++) {
+    chs.push(await pitchShiftChannel(ab.getChannelData(c), semis, {
+      onProgress: p => msg('키 변환 중... ' + label + ' 채널 ' + (c + 1) + '/' + ab.numberOfChannels + ' ' + Math.round(p * 100) + '% (긴 곡은 몇 분 걸릴 수 있습니다)'),
+      yieldFn: yieldUI
+    }));
   }
+  const nb = ctx.createBuffer(ab.numberOfChannels, ab.length, ab.sampleRate);
+  chs.forEach((y, c) => nb.copyToChannel(y, c));
+  return nb;
+}
+async function refreshAudioKey(a) { a.buf = a.key && S.accompShift !== 0 ? await shiftBuffer(a.orig, S.accompShift, a.name) : a.orig; }
+async function addAudioTrack(name, buf) {
+  const a = { id: ++audioSeq, name, orig: buf, buf, offset: 0, gain: 0.8, pan: 0, mute: false, key: true, color: AUDIO_COLORS[S.audio.length % AUDIO_COLORS.length],
+    peaks: computePeaks(Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)), buf.sampleRate, 0.02) };
+  const pend = S.pendingAudio[name];
+  if (pend) { Object.assign(a, pend); delete S.pendingAudio[name]; }
+  await refreshAudioKey(a);
+  S.audio.push(a); S.selAudio = S.audio.length - 1;
+  fitTimeline(); renderTrackBar(); fileInfo(); drawRoll();
+  return a;
+}
+function removeAudioTrack(i) {
+  S.audio.splice(i, 1); S.selAudio = Math.min(S.selAudio, S.audio.length - 1);
+  renderTrackBar(); fileInfo(); drawRoll();
+}
+// 모든 오디오 트랙(키 따름 체크된 것)을 target 반음만큼 키 변환 (moveNotes: 노트도 같이 이동)
+async function applyAccShift(target, moveNotes) {
+  const delta = target - S.accompShift, bufs = [];
+  for (const a of S.audio) bufs.push(a.key && target !== 0 ? await shiftBuffer(a.orig, target, a.name) : a.orig);
+  S.audio.forEach((a, i) => { a.buf = bufs[i]; });
   if (moveNotes && delta) { pushUndo(); S.tracks.forEach(t => t.notes.forEach(n => { n.pitch = clampPitch(n.pitch + delta); })); }
   S.accompShift = target;
   $('sKey').value = target; $('v_sKey').textContent = (target > 0 ? '+' : '') + target;
@@ -2312,12 +2409,15 @@ $('sKeyApply').addEventListener('click', guard(async () => {
   await applyAccShift(target, $('sKeyNotes').checked);
   msg('키 변환을 적용했습니다 (' + (target > 0 ? '+' : '') + target + ').');
 }));
-$('sAcc').addEventListener('change', guard(async e => {
-  const f = e.target.files[0]; if (!f) return;
-  msg('반주를 불러오는 중...');
-  S.accOrig = await decodeFile(f); S.accBuf = S.accOrig;
-  if (S.accompShift !== 0) { const t = S.accompShift; S.accompShift = 0; await applyAccShift(t, false); }
-  fitTimeline(); fileInfo(); drawRoll(); msg('반주를 불러왔습니다.');
+$('sAudioAdd').addEventListener('change', guard(async e => {
+  const files = Array.from(e.target.files || []); if (!files.length) return;
+  for (const f of files) {
+    msg('오디오를 불러오는 중... ' + f.name);
+    const buf = await decodeFile(f);
+    await addAudioTrack(f.name.replace(/\.[^.]+$/, ''), buf);
+  }
+  e.target.value = '';
+  msg(files.length + '개의 오디오 트랙을 추가했습니다. 트랙 목록에서 볼륨, 좌우, 시작 위치를 조절하세요.');
 }));
 $('sGuide').addEventListener('change', guard(async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -2353,10 +2453,11 @@ $('sGuideRun').addEventListener('click', guard(async () => {
   let x = rd.x, info = '';
   const rate = rd.rate;
   if (kind === 'mix' && $('sGuideUseInst').checked) {           // 보컬만 있는 음원일 때는 절대 반주를 빼지 않는다
-    if (!S.accOrig) info = '반주 파일이 없어서 반주 빼기는 건너뛰었습니다. ';
+    const instBuf = guideInstBuf();
+    if (!instBuf) info = '오디오 트랙(반주)이 없어서 반주 빼기는 건너뛰었습니다. ';
     else {
       msg('반주와 맞추는 중...'); await tick();
-      const ri = await resampleMono(S.accOrig, rate);
+      const ri = await resampleMono(instBuf, rate);
       const r = removeInstrumental(x, ri.x, { fs: rate, maxLagSec: 3 });
       if (r.rho >= 0.2) { x = r.res; info = '반주를 빼서 보컬을 남겼습니다 (어긋남 ' + (r.lag / rate * 1000).toFixed(0) + 'ms, 일치도 ' + r.rho.toFixed(2) + '). '; }
       else info = '반주가 원곡과 잘 맞지 않아(일치도 ' + r.rho.toFixed(2) + ') 반주 빼기는 건너뛰고 원곡 그대로 분석했습니다. ';
@@ -2420,6 +2521,39 @@ $('sGuideCopy').addEventListener('click', guard(() => {
   msg(added + '개 노트를 "' + tr.name + '"에 만들었습니다. 가사는 기본 가사로 채워져 있으니 일괄 입력으로 바꾸세요. 잘못 만들어졌다면 "되돌리기"를 누르세요.');
 }));
 
+// ---------- 건반을 누르면 그 음이 들린다 ----------
+let keyPlayId = 0;
+function keyLyric() {                                  // 선택한 노트의 가사 -> 기본 가사 -> 보이스뱅크의 첫 음절
+  for (const c of [S.selNote && S.selNote.lyric, $('sDefLyric').value.trim()]) { const l = parseLyric(c); if (l && getUnit(l)) return l; }
+  return S.bank && S.bank.list.length ? S.bank.list[0].label : null;
+}
+function stopKeySound() { if (S.keySrc) { try { S.keySrc.stop(); } catch (_) {} S.keySrc = null; } }
+function playTone(m) {                                 // 악기음 (보이스뱅크가 없을 때나 선택했을 때)
+  if (!ctx.createOscillator) return;
+  stopKeySound();
+  const t = ctx.currentTime, o = ctx.createOscillator(), gn = ctx.createGain();
+  o.type = 'triangle'; o.frequency.value = midiToHz(m);
+  gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(0.25, t + 0.01); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+  o.connect(gn); gn.connect(ctx.destination); o.start(t); o.stop(t + 0.95); S.keySrc = o;
+}
+async function playKey(m) {
+  const id = ++keyPlayId;
+  try {
+    ensureCtx();
+    const lab = $('sKeySound').value === 'vocal' && S.bank && M ? keyLyric() : null;
+    if (!lab) { playTone(m); return; }
+    const secs = 0.7, fsB = S.bank.meta.fs;
+    const r = await renderTrack({ notes: [{ start: 0, dur: secs * S.bpm / 60, pitch: m, lyric: lab }], pts: [], bpm: S.bpm, fsOut: fsB, totalSec: secs + 0.2, getUnit, decodeUnit, synth: synthNote, cache: S.cache, vpKey: vpKey(), yieldFn: yieldUI });
+    if (id !== keyPlayId) return;                      // 그 사이 다른 건반을 눌렀다
+    stopKeySound();
+    const buf = lofi(r.buf, S.vp.bits, Math.max(1, Math.round(S.vp.div)));
+    const ab = ctx.createBuffer(1, buf.length, fsB); ab.copyToChannel(buf, 0);
+    const src = ctx.createBufferSource(); src.buffer = ab;
+    const gn = ctx.createGain(); gn.gain.value = 0.9; src.connect(gn); gn.connect(ctx.destination);
+    src.start(ctx.currentTime + 0.01); S.keySrc = src;
+  } catch (e) { msg('건반 소리를 만들지 못했습니다: ' + (e && e.message ? e.message : e)); }
+}
+
 // ---------- 프로젝트 저장 / 불러오기 ----------
 function download(bytes, name, type) {
   const a = document.createElement('a');
@@ -2435,7 +2569,10 @@ async function applyProject(p) {
   S.tracks = p.tracks.length ? p.tracks : [newTrack('트랙 1')]; S.sel = 0; S.selNote = null; S.undo = [];
   if (p.vp) { const vp = Object.assign({}, DEF); SL.forEach(s => { if (typeof p.vp[s.id] === 'number') vp[s.id] = p.vp[s.id]; }); S.vp = vp; }
   S.cache.clear(); S.mix = p.mix;
-  if (S.accOrig && p.accompShift !== S.accompShift) await applyAccShift(p.accompShift, false); else S.accompShift = p.accompShift;
+  S.pendingAudio = {};
+  (p.audio || []).forEach(m => { const a = S.audio.find(x => x.name === m.name), st = { offset: m.offset, gain: m.gain, pan: m.pan, mute: m.mute, key: m.key }; if (a) Object.assign(a, st); else S.pendingAudio[m.name] = st; });
+  if (S.audio.length && p.accompShift !== S.accompShift) await applyAccShift(p.accompShift, false);
+  else { S.accompShift = p.accompShift; for (const a of S.audio) await refreshAudioKey(a); }
   syncControls(); syncMixUI(); renderTrackBar(); refreshNotePanel(); fileInfo(); layoutRoll();
 }
 $('sSaveProj').addEventListener('click', () => { download(new TextEncoder().encode(JSON.stringify(projectToJSON(S))), 'project.vbproj.json', 'application/json'); msg('프로젝트를 저장했습니다. 반주·원곡·보이스뱅크 파일은 포함되지 않습니다.'); });
@@ -2459,6 +2596,7 @@ $('sNewProj').addEventListener('click', guard(async () => {
       const p = projectFromJSON(JSON.parse(saved));
       S.bpm = p.bpm; S.measures = p.measures; S.grid = p.grid; S.songOffset = p.songOffset; S.accompShift = p.accompShift; S.mix = p.mix;
       if (p.tracks.length) S.tracks = p.tracks;
+      (p.audio || []).forEach(m => { S.pendingAudio[m.name] = { offset: m.offset, gain: m.gain, pan: m.pan, mute: m.mute, key: m.key }; });
       if (p.vp) { const vp = Object.assign({}, DEF); SL.forEach(s => { if (typeof p.vp[s.id] === 'number') vp[s.id] = p.vp[s.id]; }); S.vp = vp; }
     }
   } catch (_) {}
