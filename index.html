@@ -159,6 +159,8 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
     <div id="sNoteInfo" class="sub"></div>
     <input type="text" id="sLyric" placeholder="가사 (가나, 로마자 ka, 한글 카)">
     <div id="sLyricHint" class="sub"></div>
+    <label class="sub"><input type="checkbox" id="sJoin" disabled> 앞 음절과 이어서 한 덩어리로 부르기 (같은 모음: 사-아, 코-오, 유-우 / 모음 음절: 아-이, 우-에 ...)</label>
+    <div id="sJoinHint" class="sub"></div>
     <button class="primary" id="sLyricApply">가사 적용</button>
     <div class="sub" style="margin-top:8px">아래 음절을 누르면 선택한 노트의 가사가 바뀌고 다음 노트로 넘어갑니다.</div>
     <div id="sPicker"></div>
@@ -191,7 +193,9 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
       <input type="range" id="sAccK" min="0" max="100" step="5" value="60">
     </div>
     <button id="sAccHead">앞부분 강조</button><button id="sAccMid">가운데 강조</button>
+    <button id="sAccEnd">끝 강조</button><button id="sAccAll">음절 전체 강조</button>
     <button id="sAccTail">끝 약하게</button><button id="sAccNone">강세 없음</button>
+    <div class="sub">강세 구간이 노트의 맨 앞이나 맨 끝에 닿으면, 이어지는 음절과의 경계에서 소리 크기가 앞뒤 60ms에 걸쳐 부드럽게 이어집니다. 다음 음절과 크기 차이가 나도 갑자기 바뀌지 않습니다.</div>
     <div style="margin-top:6px"><button class="primary" id="sNotePlay">이 노트만 듣기</button></div>
   </div>
 
@@ -644,6 +648,11 @@ const ROMA = {}, HANGUL = {}, HAN_OF = {};
 for (const [k, r, h] of KANA_LIST) { ROMA[r] = k; if (!(h in HANGUL)) HANGUL[h] = k; HAN_OF[k] = h; }
 Object.assign(ROMA, { si: 'し', ti: 'ち', tu: 'つ', hu: 'ふ', zi: 'じ', sya: 'しゃ', syu: 'しゅ', syo: 'しょ', tya: 'ちゃ', tyu: 'ちゅ', tyo: 'ちょ', nn: 'ん' });
 
+// 음절 이름(히라가나)의 모음: さ->a, し->i, きゃ->a, ん->null
+const KANA_VOWEL = {};
+for (const [k, r] of KANA_LIST) { const v = r[r.length - 1]; KANA_VOWEL[k] = 'aiueo'.includes(v) && r !== 'n' ? v : null; }
+function vowelOf(label) { return (label && KANA_VOWEL[label]) || null; }
+const isVowelOnly = l => l === 'あ' || l === 'い' || l === 'う' || l === 'え' || l === 'お';      // 모음만 있는 음절
 function toHiragana(s) { return s.replace(/[\u30A1-\u30F6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)); }
 // 가사 한 덩어리를 보이스뱅크 음절 이름(히라가나)으로. 못 읽으면 null.
 function parseLyric(s) {
@@ -828,7 +837,11 @@ function planPhrase(items) {
   meta.forEach(m => { m.f = Math.round((m.t0 - T0) / fps); m.end = m.f + m.pre + m.V; });
   const nF = meta.reduce((mx, m) => Math.max(mx, m.end), 0);
   return { meta, t0: T0, fps, nF, bins: a0.bins,
-    notes: meta.map(m => ({ startSec: m.it.startSec, durSec: m.it.durSec, preSec: m.pre * fps, peak: m.it.a.peak })) };
+    notes: meta.flatMap(m => {
+      const peak = m.it.a.peak, mem = m.it.members;
+      if (!mem || mem.length <= 1) return [{ startSec: m.it.startSec, durSec: m.it.durSec, preSec: m.pre * fps, peak, legatoPrev: !!m.it.legatoPrev, glide: !!m.it.glide }];
+      return mem.map((x, i) => ({ startSec: x.startSec, durSec: x.durSec, preSec: i === 0 ? m.pre * fps : 0, peak, legatoPrev: i === 0 ? !!m.it.legatoPrev : true }));
+    }) };
 }
 function buildPhrase(plan, pitchArr) {
   const { meta, nF, bins } = plan, a0 = meta[0].it.a;
@@ -839,7 +852,7 @@ function buildPhrase(plan, pitchArr) {
     const lp = !!it.legatoPrev && k > 0, cons = pre >= 4, entry = Math.min(pre, a.n - 1);
     let rs = m.f, re = m.f;
     if (lp) {                                           // 앞 노트에서 이 노트로 넘어가는 구간 (이 구간에서 두 소리를 섞는다)
-      if (cons) { rs = m.f - 2; re = m.f + Math.min(pre, 8); } else { rs = m.f + pre - 10; re = m.f + pre; }
+      if (cons) { rs = m.f - 2; re = m.f + Math.min(pre, 8); } else { rs = m.f + pre - (it.glide ? 20 : 10); re = m.f + pre; }
       rs = Math.max(rs, meta[k - 1].f, 0);
     }
     for (let i = lp ? rs : m.f; i < m.end; i++) {
@@ -877,8 +890,11 @@ function noteGainEnvelope(plan, y, fs, gains) {
     let pk = 0; for (let i = p0; i < p1; i++) { const v = Math.abs(y[i]); if (v > pk) pk = v; }
     const norm = pk > 1e-9 ? nt.peak / pk : 1;
     const gn = gains && gains[k] || {}, vol = (gn.vol == null ? 100 : gn.vol) / 100, acc = gn.acc && gn.acc.g ? gn.acc : null;
-    let aa = 0, bb = 0, ramp = 1, gAcc = 0;
-    if (acc) { aa = c0 + Math.round(acc.s * clen); bb = c0 + Math.round(acc.e * clen); ramp = accentRamp(bb - aa, fs, acc.k); gAcc = acc.g / 100; }
+    let aa = 0, bb = 0, rA = 1, rB = 1, gAcc = 0;
+    if (acc) {
+      aa = c0 + Math.round(acc.s * clen); bb = c0 + Math.round(acc.e * clen); gAcc = acc.g / 100;
+      const r = accentRamp(bb - aa, fs, acc.k); rA = acc.s <= 0.001 ? 0 : r; rB = acc.e >= 0.999 ? 0 : r;
+    }
     const s0 = Math.max(0, c0 - Math.round(nt.preSec * fs)), s1 = Math.min(len, c1);
     if (s1 <= s0) return;
     const tau = Math.max(1, Math.min(Math.round(0.03 * fs), (s1 - s0) >> 1));
@@ -887,16 +903,29 @@ function noteGainEnvelope(plan, y, fs, gains) {
       if (i < s0 + tau) w = 0.5 - 0.5 * Math.cos(Math.PI * (i - s0) / tau);
       else if (i >= s1 - tau) w = 0.5 - 0.5 * Math.cos(Math.PI * (s1 - 1 - i) / tau);
       let G = norm * vol;
-      if (acc) G *= Math.max(0, 1 + gAcc * accentWeight(i, aa, bb, ramp));
+      if (acc) G *= Math.max(0, 1 + gAcc * accentWeight(i, aa, bb, rA, rB));
       num[i] += w * G; den[i] += w;
     }
   });
   const env = new Float32Array(len);
   for (let i = 0; i < len; i++) env[i] = den[i] > 1e-6 ? num[i] / den[i] : 1;
+  // 이어지는 두 노트의 경계: 앞뒤 소리 크기 차이(강세, 음량, 음절마다 다른 원래 크기)를 로그 척도로 서서히 이어
+  // 갑자기 커지거나 작아지는 느낌이 없게 한다. 경계 앞뒤 최대 60ms 동안 부드러운 곡선(smoothstep)으로 넘어간다.
+  for (let k = 1; k < plan.notes.length; k++) {
+    if (!plan.notes[k].legatoPrev) continue;
+    const prev = plan.notes[k - 1], cur = plan.notes[k];
+    const c = Math.round((cur.startSec - plan.t0) * fs);
+    const ws = Math.max(1, Math.round(Math.min(cur.glide ? 0.1 : 0.06, 0.4 * prev.durSec, 0.4 * cur.durSec) * fs));
+    const i0 = Math.max(0, c - ws), i1 = Math.min(len - 1, c + ws);
+    if (i1 <= i0) continue;
+    const l0 = Math.log(Math.max(env[i0], 1e-6)), l1 = Math.log(Math.max(env[i1], 1e-6));
+    for (let i = i0; i <= i1; i++) env[i] = Math.exp(l0 + (l1 - l0) * smoothstep((i - i0) / (i1 - i0)));
+  }
   return env;
 }
 
 // 트랙 하나를 소리로 만든다. 모든 외부 의존(보이스뱅크, 합성기)은 o 로 받는다.
+const JOIN_GAP_SEC = 0.3, N_ATTACH_SEC = 0.5;
 async function renderTrack(o) {
   const fsOut = o.fsOut, buf = new Float32Array(Math.ceil(o.totalSec * fsOut));
   const all = o.notes.slice().sort((a, b) => a.start - b.start);
@@ -908,29 +937,42 @@ async function renderTrack(o) {
     if (!u) { skipped.add(n.lyric); continue; }
     items.push({ n, label, u, startSec: n.start * 60 / o.bpm, durSec: n.dur * 60 / o.bpm });
   }
-  for (let k = 0; k < items.length; k++) {                 // 바로 이어지는 노트는 한 덩어리로 부른다
-    const it = items[k], nx = items[k + 1];
-    it.legatoNext = !!nx && nx.startSec - (it.startSec + it.durSec) <= LEGATO_SEC;
-    it.durEff = it.legatoNext ? Math.max(0.03, nx.startSec - it.startSec) : it.durSec;
+  // (1) 같은 모음끼리 "이어서 부르기"를 고른 노트(사-아, 코-오 ...)는 앞 음절의 모음을 그대로 늘여서 한 덩어리로 낸다.
+  // (2) ん 은 선택과 상관없이 항상 앞 음절에 이어 붙인다 (앞 음절의 모음이 코소리로 자연스럽게 넘어간다).
+  for (let k = 1; k < items.length; k++) {
+    const it = items[k], pv = items[k - 1], gap = it.startSec - (pv.startSec + pv.durSec), v = vowelOf(it.label);
+    it.joinPrev = !!(it.n.join && v && v === vowelOf(pv.label) && gap <= JOIN_GAP_SEC);                                  // 같은 모음: 앞 음절의 모음을 그대로 늘인다
+    it.joinGlide = !!(it.n.join && !it.joinPrev && isVowelOnly(it.label) && pv.label !== 'ん' && gap <= JOIN_GAP_SEC);   // 모음 음절(あいうえお): 앞 소리에서 모음 모양이 서서히 바뀌며 이어진다
+    it.nAttach = !it.joinPrev && !it.joinGlide && it.label === 'ん' && gap <= N_ATTACH_SEC;
   }
+  const groups = [];
+  for (const it of items) { if (it.joinPrev && groups.length) groups[groups.length - 1].members.push(it); else groups.push({ head: it, members: [it] }); }
+  groups.forEach((gr, gi) => {
+    const last = gr.members[gr.members.length - 1], nx = groups[gi + 1], gEnd = last.startSec + last.durSec;
+    gr.legatoNext = !!nx && (nx.head.startSec - gEnd <= LEGATO_SEC || nx.head.nAttach || nx.head.joinGlide);      // 바로 이어지는 노트는 한 덩어리로 부른다
+    const endT = gr.legatoNext ? Math.max(gr.head.startSec + 0.03, nx.head.startSec) : gEnd;
+    gr.durEff = Math.max(0.03, endT - gr.head.startSec);
+    gr.mem = gr.members.map((m, i) => { const nxt = gr.members[i + 1]; return { startSec: m.startSec, durSec: Math.max(0.01, (nxt ? nxt.startSec : endT) - m.startSec) }; });
+  });
   const phrases = []; let curP = null;
-  for (let k = 0; k < items.length; k++) {
-    const it = items[k], fpsK = it.u.framePeriod / 1000;
-    const prev = items[k - 1];
-    const tooLong = curP && ((it.startSec + it.durEff) - curP[0].startSec) / fpsK > MAX_PHRASE_FRAMES;
-    if (!curP || !prev.legatoNext || tooLong) { curP = []; phrases.push(curP); it.legatoPrev = false; } else it.legatoPrev = true;
-    curP.push(it);
-  }
+  groups.forEach((gr, gi) => {
+    const fpsK = gr.head.u.framePeriod / 1000, prev = groups[gi - 1];
+    const tooLong = curP && ((gr.head.startSec + gr.durEff) - curP[0].head.startSec) / fpsK > MAX_PHRASE_FRAMES;
+    if (!curP || !prev.legatoNext || tooLong) { curP = []; phrases.push(curP); gr.legatoPrev = false; } else gr.legatoPrev = true;
+    curP.push(gr);
+  });
   const pitchHzAt = t => { const b = t * o.bpm / 60; return midiToHz(pitchAt(all, b, g, true) + offsetAt(o.pts, b, 0.3)); };
   for (const ph of phrases) {
-    const planItems = ph.map(it => ({ label: it.label, a: o.decodeUnit(it.u), pre: it.u.pre, medF0: it.u.medF0, startSec: it.startSec, durSec: it.durEff, noRelease: it.legatoNext, legatoPrev: it.legatoPrev }));
+    const planItems = ph.map(gr => ({ label: gr.head.label, a: o.decodeUnit(gr.head.u), pre: gr.head.u.pre, medF0: gr.head.u.medF0, startSec: gr.head.startSec,
+      durSec: gr.durEff, noRelease: gr.legatoNext, legatoPrev: gr.legatoPrev, glide: gr.head.joinGlide, members: gr.mem }));
     const plan = planPhrase(planItems);
     const pitchArr = new Float64Array(plan.nF);
     for (let i = 0; i < plan.nF; i++) pitchArr[i] = pitchHzAt(plan.t0 + i * plan.fps);
     const key = [plan.meta.map(m => [m.it.label, m.V, m.pre, m.it.noRelease ? 1 : 0, m.it.legatoPrev ? 1 : 0].join(':')).join(','), hashF0(pitchArr), o.vpKey || ''].join('|');
     let y = o.cache && o.cache.get(key);
     if (!y) { y = o.synth(buildPhrase(plan, pitchArr)); if (o.cache) { if (o.cache.size > 300) o.cache.clear(); o.cache.set(key, y); } }
-    const env = noteGainEnvelope(plan, y, fsOut, ph.map(it => ({ vol: it.n.vol, acc: it.n.acc })));
+    const gains = []; ph.forEach(gr => gr.members.forEach(m => gains.push({ vol: m.n.vol, acc: m.n.acc })));
+    const env = noteGainEnvelope(plan, y, fsOut, gains);
     const out = new Float32Array(y.length);
     for (let i = 0; i < y.length; i++) out[i] = y[i] * env[i];
     placeNote(buf, out, Math.round(plan.t0 * fsOut), st, fsOut);
@@ -1075,6 +1117,7 @@ function projectToJSON(S) {
       notes: t.notes.map(n => {
         const o = { start: n.start, dur: n.dur, pitch: n.pitch, lyric: n.lyric };
         if (n.vol != null && n.vol !== 100) o.vol = n.vol;
+        if (n.join) o.join = true;
         if (n.acc && n.acc.g) { o.acc = { s: n.acc.s, e: n.acc.e, g: n.acc.g }; if (n.acc.k != null) o.acc.k = n.acc.k; }
         return o;
       }),
@@ -1093,6 +1136,7 @@ function projectFromJSON(j) {
         const o = { start: num(n.start, 0), dur: Math.max(0.0625, num(n.dur, 0.25)), pitch: Math.round(num(n.pitch, 60)), lyric: String(n.lyric || '') };
         const vol = Math.max(0, Math.min(200, Math.round(num(n.vol, 100)))); if (vol !== 100) o.vol = vol;
         const acc = cleanAccent(n.acc); if (acc) o.acc = acc;
+        if (n.join === true) o.join = true;
         return o;
       }),
       pts: (t.pts || []).map(p => ({ t: num(p.t, 0), off: num(p.off, 0) })).sort((a, b) => a.t - b.t)
@@ -1419,10 +1463,11 @@ function accentRamp(regionLen, fs, k) {
   r = Math.max(r, Math.min(Math.round(0.02 * fs), regionLen >> 1));
   return Math.max(1, Math.min(r, regionLen >> 1));
 }
-function accentWeight(i, a, b, ramp) {
+function accentWeight(i, a, b, ramp, rampEnd) {
+  if (rampEnd === undefined) rampEnd = ramp;
   if (i < a || i >= b) return 0;
-  if (i < a + ramp) return 0.5 - 0.5 * Math.cos(Math.PI * (i - a) / ramp);
-  if (i >= b - ramp) return 0.5 - 0.5 * Math.cos(Math.PI * (b - 1 - i) / ramp);
+  if (ramp > 0 && i < a + ramp) return 0.5 - 0.5 * Math.cos(Math.PI * (i - a) / ramp);
+  if (rampEnd > 0 && i >= b - rampEnd) return 0.5 - 0.5 * Math.cos(Math.PI * (b - 1 - i) / rampEnd);
   return 1;
 }
 const noteHasGain = n => (n.vol != null && n.vol !== 100) || !!(n.acc && n.acc.g);
@@ -1433,9 +1478,12 @@ function applyNoteGain(y, fs, preSec, durSec, vol, acc) {
   if (v === 1 && !hasAcc) return y;
   const out = new Float32Array(y.length);
   const base = Math.round(preSec * fs), len = Math.max(1, Math.round(durSec * fs));
-  let a = 0, b = 0, ramp = 1, gain = 0;
-  if (hasAcc) { a = base + Math.round(acc.s * len); b = base + Math.round(acc.e * len); ramp = accentRamp(b - a, fs, acc.k); gain = acc.g / 100; }
-  for (let i = 0; i < y.length; i++) out[i] = y[i] * v * (hasAcc ? Math.max(0, 1 + gain * accentWeight(i, a, b, ramp)) : 1);
+  let a = 0, b = 0, rA = 1, rB = 1, gain = 0;
+  if (hasAcc) {
+    a = base + Math.round(acc.s * len); b = base + Math.round(acc.e * len); gain = acc.g / 100;
+    const r = accentRamp(b - a, fs, acc.k); rA = acc.s <= 0.001 ? 0 : r; rB = acc.e >= 0.999 ? 0 : r;     // 노트 가장자리까지 가는 강세는 그쪽에 경사를 두지 않는다
+  }
+  for (let i = 0; i < y.length; i++) out[i] = y[i] * v * (hasAcc ? Math.max(0, 1 + gain * accentWeight(i, a, b, rA, rB)) : 1);
   return out;
 }
 
@@ -1742,6 +1790,7 @@ function drawRoll() {
       const y = pitchToYc(n.pitch) - ROW_H / 2 + 1, x0 = Math.max(x, KEY_W), ww = Math.max(2, x + w - x0);
       g.fillStyle = t.color; g.fillRect(x0, y, ww, ROW_H - 2);
       if (active && n === S.selNote) { g.strokeStyle = fg; g.lineWidth = 2; g.strokeRect(x0 + 1, y + 1, Math.max(1, ww - 2), ROW_H - 4); }
+      if (n.join && x >= KEY_W - 2) { g.fillStyle = '#ffffff'; g.fillRect(x0, y, 3, ROW_H - 2); }      // 앞 음절에 이어 부르는 노트의 왼쪽 표시
       if (n.acc && n.acc.g) {                                  // 강세 구간: 노트 안의 밝은(+) 또는 어두운(-) 띠
         const ax = x + n.acc.s * w, ae = x + n.acc.e * w, ax0 = Math.max(ax, KEY_W);
         if (ae > KEY_W) {
@@ -1752,7 +1801,7 @@ function drawRoll() {
       if (w > 14) {
         g.fillStyle = '#fff'; g.font = '12px system-ui,sans-serif';
         const lab = parseLyric(n.lyric);
-        g.fillText(HAN_OF[lab] || n.lyric || '·', x0 + 3, y + ROW_H / 2);
+        g.fillText(n.join ? 'ー' : (HAN_OF[lab] || n.lyric || '·'), x0 + 3, y + ROW_H / 2);
       }
     }
     g.globalAlpha = 1;
@@ -2010,10 +2059,29 @@ $('sOffset').addEventListener('change', () => { S.songOffset = +$('sOffset').val
 // ---------- 노트 / 가사 편집 ----------
 function updateLyricHint() {
   const n = S.selNote;
+  syncJoin();
   if (!n) { $('sLyricHint').textContent = ''; return; }
   const lab = parseLyric(n.lyric);
-  $('sLyricHint').textContent = !n.lyric ? '가사가 비어 있어 소리가 나지 않습니다.' : lab ? '→ ' + lab + ' (' + (HAN_OF[lab] || '') + ')' + (S.bank && !S.bank.units.has(lab) ? ' 이 음절은 보이스뱅크에 없습니다.' : '') : '읽을 수 없는 가사입니다. 가나, 로마자(ka), 한글(카)로 적어 주세요.';
+  $('sLyricHint').textContent = !n.lyric ? '가사가 비어 있어 소리가 나지 않습니다.' : lab ? '→ ' + lab + ' (' + (HAN_OF[lab] || '') + ')' + (S.bank && !S.bank.units.has(lab) ? ' 이 음절은 보이스뱅크에 없습니다.' : '') + (lab === 'ん' ? ' ん은 항상 앞 음절에 이어서 한 덩어리로 소리 납니다.' : '') : '읽을 수 없는 가사입니다. 가나, 로마자(ka), 한글(카)로 적어 주세요.';
 }
+// 앞 음절과 같은 모음일 때만 "이어서 한 덩어리로 부르기"를 고를 수 있다
+function prevNoteOf(n) {
+  const tr = curTrack(); let best = null;
+  if (tr) for (const q of tr.notes) if (q !== n && q.start < n.start && (!best || q.start > best.start)) best = q;
+  return best;
+}
+function syncJoin() {
+  const n = S.selNote, cb = $('sJoin'), hint = $('sJoinHint');
+  if (!n) { cb.checked = false; cb.disabled = true; hint.textContent = ''; return; }
+  const lab = parseLyric(n.lyric), pv = prevNoteOf(n), plab = pv ? parseLyric(pv.lyric) : null, v = vowelOf(lab), pvv = vowelOf(plab);
+  const gap = pv ? secOf(n.start - (pv.start + pv.dur)) : Infinity;
+  const same = !!(v && v === pvv), glide = !!(isVowelOnly(lab) && plab && plab !== 'ん');      // 같은 모음이거나, 이 음절이 모음 음절이면 선택할 수 있다
+  const can = !!(pv && (same || glide) && gap <= 0.3);
+  cb.disabled = !can; cb.checked = !!n.join && can;
+  hint.textContent = can ? (same ? '앞 음절의 모음을 그대로 늘여서 한 덩어리로 부릅니다.' : '앞 소리에서 이 모음으로 서서히 바뀌며 한 덩어리로 이어집니다.') :
+    !lab ? '' : !pv ? '앞에 노트가 없어서 선택할 수 없습니다.' : !(same || glide) ? '앞 음절과 모음이 같거나, 이 음절이 모음 음절(あ い う え お)일 때만 선택할 수 있습니다.' : '앞 음절과 붙어 있을 때만 선택할 수 있습니다.';
+}
+$('sJoin').addEventListener('change', () => withSel((tr, n) => { if ($('sJoin').checked) n.join = true; else delete n.join; }));
 function refreshNotePanel() {
   const n = S.selNote;
   $('sNoteInfo').textContent = n ? '선택한 노트: ' + noteName(n.pitch) + ', ' + n.dur + '박 길이' : '선택한 노트가 없습니다. 노트 모드에서 노트를 누르세요.';
@@ -2050,7 +2118,7 @@ function applyNoteGainUI() {
   });
   el.addEventListener('change', () => { gainUndo = false; markDirty(curTrack()); });
 });
-[['sAccHead', 0, 0.35, 60], ['sAccMid', 0.35, 0.65, 50], ['sAccTail', 0.7, 1, -50]].forEach(([id, a, b, gv]) => $(id).addEventListener('click', () => withSel((tr, n) => { n.acc = { s: a, e: b, g: gv }; syncNoteGain(); })));
+[['sAccHead', 0, 0.35, 60], ['sAccMid', 0.35, 0.65, 50], ['sAccEnd', 0.65, 1, 60], ['sAccAll', 0, 1, 30], ['sAccTail', 0.7, 1, -50]].forEach(([id, a, b, gv]) => $(id).addEventListener('click', () => withSel((tr, n) => { n.acc = { s: a, e: b, g: gv }; syncNoteGain(); })));
 $('sAccNone').addEventListener('click', () => withSel((tr, n) => { delete n.acc; syncNoteGain(); }));
 function setLyric(n, text) { pushUndo(); n.lyric = text; markDirty(curTrack()); updateLyricHint(); }
 function selectNextNote() {
