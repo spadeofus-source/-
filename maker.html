@@ -121,9 +121,25 @@ button.chip.bad{border-color:var(--warn);color:var(--warn)}
 </div>
 
 <div id="tabBuild" hidden>
+  <div class="card" id="bEdit" hidden>
+    <h2>구간 직접 지정</h2>
+    <div id="bEdTitle" class="sub"></div>
+    <div class="sub">파형에서 빈 곳을 손가락으로 끌면 새 구간이 만들어집니다. 구간 안을 누르면 선택되고, 선택한 구간의 양 끝(굵은 손잡이)을 끌면 경계가 움직입니다. 구간은 아래 "구간 이름 순서"대로 이름이 붙습니다.</div>
+    <canvas id="bEdCv" style="width:100%;height:150px;touch-action:none;border:1px solid var(--line);border-radius:8px;margin-top:6px"></canvas>
+    <div class="slider"><div class="top"><span>보는 위치</span><span id="v_bEdPos"></span></div><input type="range" id="bEdPos" min="0" max="1000" value="0"></div>
+    <div><button id="bEdZoomIn">확대</button><button id="bEdZoomOut">축소</button><button id="bEdFit">전체 보기</button></div>
+    <div id="bEdInfo" class="sub"></div>
+    <div id="bEdLabels" class="sub"></div>
+    <div><button id="bEdPlay">선택 구간 듣기</button><button id="bEdStop">정지</button><button id="bEdDel">선택 구간 삭제</button><button id="bEdClear">구간 모두 지우기</button></div>
+    <div class="sub" style="margin-top:10px"><b>자동으로 다시 찾기</b> (찾은 뒤에 손으로 고칠 수 있습니다)</div>
+    <div class="slider"><div class="top"><span>소리로 볼 최소 크기 (작을수록 작은 소리도 구간으로)</span><span id="v_bEdThr"></span></div><input type="range" id="bEdThr" min="-60" max="-12" step="2" value="-34"></div>
+    <div class="slider"><div class="top"><span>구간을 나누는 최소 쉬는 시간</span><span id="v_bEdGap"></span></div><input type="range" id="bEdGap" min="60" max="800" step="20" value="250"></div>
+    <button id="bEdAuto">이 설정으로 자동으로 찾기</button>
+    <div style="margin-top:10px"><button class="primary" id="bEdOk">적용하고 닫기</button><button id="bEdCancel">취소</button></div>
+  </div>
   <div class="card">
     <h2>보이스뱅크 만들기</h2>
-    <div class="sub">녹음 파일을 한꺼번에 선택하면 음절을 자동으로 나누고 WORLD로 분석해서 하나의 보이스뱅크 파일로 묶습니다. 파일 이름이 번호로 시작하면 대본 줄과 자동으로 맞춰집니다 (예: 02_ka.wav는 대본의 2번째 줄 か행). 연속음/CVVC 줄은 101번부터(예: 101_vcv_ka.wav), 전체 연속음 줄은 201번부터입니다. 처리하는 동안에는 새로고침하지 마세요.</div>
+    <div class="sub">녹음 파일을 한꺼번에 선택하면 음절을 자동으로 나누고 WORLD로 분석해서 하나의 보이스뱅크 파일로 묶습니다. 파일 이름이 번호로 시작하면 대본 줄과 자동으로 맞춰집니다 (예: 02_ka.wav는 대본의 2번째 줄 か행). 연속음/CVVC 줄은 101번부터(예: 101_vcv_ka.wav), 전체 연속음 줄은 201번부터입니다. 자동으로 음절이 안 나뉘면 각 파일의 "구간 직접 지정" 버튼으로 구간을 손으로 정할 수 있습니다. 연속음 줄은 "あま"처럼 붙여서 한 단어로 적습니다. 처리하는 동안에는 새로고침하지 마세요.</div>
     <input type="file" id="bfiles" accept="audio/*" multiple style="margin-top:8px">
     <div class="sub" style="margin-top:8px">뱅크 이름</div>
     <input type="text" id="bname" value="my-voice-ja">
@@ -2223,7 +2239,8 @@ const CVVC_ROWS = ['か', 'さ', 'た', 'な', 'は', 'ま', 'ら', 'が', 'ざ'
 const VCV_ROWS = [];
 [1, 2, 3, 4, 5, 6, 8, 11, 12, 13, 14, 15].forEach(r => CVV_VOW.forEach(v => VCV_ROWS.push(JA_ROWS[r].map(k => v + ' ' + k))));
 const ALL_ROWS = JA_ROWS.concat(CVVC_ROWS, VCV_ROWS);
-const rowTitle = i => i < JA_ROWS.length ? (i + 1) + '. ' + ALL_ROWS[i].join(' ') : i < JA_ROWS.length + CVVC_ROWS.length ? 'CVVC ' + (101 + i - JA_ROWS.length) + '. ' + ALL_ROWS[i].join(' ') : '연속음 ' + (201 + i - JA_ROWS.length - CVVC_ROWS.length) + '. ' + ALL_ROWS[i].join(' ');
+const rowText = i => ALL_ROWS[i].map(l => l.replace(' ', '')).join(' ');            // 화면에는 "あま"처럼 붙여서 보여 준다 (한 단어로 녹음하니까)
+const rowTitle = i => i < JA_ROWS.length ? (i + 1) + '. ' + rowText(i) : i < JA_ROWS.length + CVVC_ROWS.length ? 'CVVC ' + (101 + i - JA_ROWS.length) + '. ' + rowText(i) : '연속음 ' + (201 + i - JA_ROWS.length - CVVC_ROWS.length) + '. ' + rowText(i);
 let bFiles = [], bank = new Map(), bBusy = false, bCancel = false;
 
 function guessRow(name) {
@@ -2235,7 +2252,8 @@ function guessRow(name) {
   const i = n - 1;
   return i >= 0 && i < JA_ROWS.length ? i : -1;
 }
-const labelList = s => s.trim().split(/\s+/).filter(Boolean);
+// 음절 목록 해석: 공백으로 나누되, "あま"처럼 (あいうえおん + 음절) 붙여 쓴 단어는 연속음 "あ ま" 한 개로 본다
+const labelList = s => s.trim().split(/\s+/).filter(Boolean).map(t => (isBaseLabel(t) || t.length < 2 || !'あいうえおん'.includes(t[0]) || !isBaseLabel(t.slice(1))) ? t : t[0] + ' ' + t.slice(1));
 
 $('bdn').addEventListener('input', () => { $('v_bdn').textContent = $('bdn').value + '%'; });
 $('v_bdn').textContent = $('bdn').value + '%';
@@ -2244,7 +2262,7 @@ $('bfiles').addEventListener('change', e => {
   const files = Array.from(e.target.files).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   bFiles = files.map(f => {
     const r = guessRow(f.name);
-    return { file: f, row: r, labels: r >= 0 ? ALL_ROWS[r].join(' ') : '', status: 'idle', unitLabels: [],
+    return { file: f, row: r, labels: r >= 0 ? rowText(r) : '', status: 'idle', unitLabels: [],
       msg: r < 0 ? '파일 이름이 번호로 시작하지 않습니다. 대본 줄을 골라 주세요.' : '' };
   });
   bank = new Map();
@@ -2263,12 +2281,162 @@ function renderBFiles() {
     ALL_ROWS.forEach((r, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = rowTitle(i); sel.appendChild(o); });
     sel.value = String(e.row);
     const inp = document.createElement('input'); inp.type = 'text'; inp.value = e.labels;
-    sel.onchange = () => { e.row = +sel.value; if (e.row >= 0) { e.labels = ALL_ROWS[e.row].join(' '); inp.value = e.labels; } if (e.status !== 'run') e.status = 'idle'; };
+    sel.onchange = () => { e.row = +sel.value; if (e.row >= 0) { e.labels = rowText(e.row); inp.value = e.labels; } if (e.status !== 'run') e.status = 'idle'; };
     inp.oninput = () => { e.labels = inp.value; if (e.status !== 'run') e.status = 'idle'; };
     const m = document.createElement('div'); m.className = 'sub' + (e.status === 'warn' ? ' warn' : ''); m.textContent = e.msg || '';
-    d.append(t, sel, inp, m); box.appendChild(d);
+    const bt = document.createElement('button'); bt.textContent = e.manual ? '구간 직접 지정 (' + e.manual.length + '개)' : '구간 직접 지정';
+    bt.onclick = guard(() => openEditor(e));
+    d.append(t, sel, inp, m, bt);
+    if (e.manual) { const br = document.createElement('button'); br.textContent = '자동 구간으로'; br.onclick = () => { e.manual = null; e.status = 'idle'; e.msg = ''; renderBFiles(); }; d.append(br); }
+    box.appendChild(d);
   });
 }
+
+// ---------- 구간 직접 지정 ----------
+// 자동으로 음절을 못 나눌 때, 파형을 보면서 구간을 직접 정한다. 구간은 대본의 음절 순서대로 이름이 붙는다.
+const ed = { e: null, x: null, fs: 44100, dur: 0, view0: 0, viewLen: 1, segs: [], sel: -1, drag: null, tmp: null, src: null, info: null, playT: -1 };
+const edLabels = () => labelList(ed.e ? ed.e.labels : '');
+const edShow = l => l.replace(' ', '');
+const edT2X = (t, W) => (t - ed.view0) / ed.viewLen * W, edX2T = (x, W) => ed.view0 + x / W * ed.viewLen;
+function edAuto(thrDb, gapMs) {
+  const segs = segmentsFromRms(ed.info, { thrDb, minGapMs: gapMs, minLenMs: 80 });
+  return segs.map(g => ({ s: g.s / ed.fs, e: g.e / ed.fs }));
+}
+// 직접 지정한 구간(초)을 분석용 샘플 구간으로: 앞뒤로 30ms 여유를 주되 이웃 구간 가운데를 넘지 않는다
+function manualToSamples(manual, fs, len) {
+  const total = len / fs;
+  return manual.map((m, i) => {
+    const lo = i ? (manual[i - 1].e + m.s) / 2 : 0, hi = i < manual.length - 1 ? (m.e + manual[i + 1].s) / 2 : total;
+    return { s: Math.max(0, Math.round(Math.max(lo, m.s - 0.03) * fs)), e: Math.min(len, Math.round(Math.min(hi, m.e + 0.03) * fs)) };
+  });
+}
+async function openEditor(e) {
+  ensureCtx(); edStop();
+  $('bEdit').hidden = false; $('bEdTitle').textContent = e.file.name + ' 불러오는 중...'; $('bEdit').scrollIntoView();
+  const ab = await e.file.arrayBuffer();
+  const buf = await new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej));
+  const x = new Float32Array(buf.length);
+  for (let c = 0; c < buf.numberOfChannels; c++) { const ch = buf.getChannelData(c); for (let i = 0; i < buf.length; i++) x[i] += ch[i] / buf.numberOfChannels; }
+  Object.assign(ed, { e, x, fs: buf.sampleRate, dur: buf.length / buf.sampleRate, view0: 0, sel: -1, drag: null, tmp: null, playT: -1 });
+  ed.viewLen = Math.min(ed.dur, 12); ed.info = frameRms(x, ed.fs);
+  if (e.manual && e.manual.length) ed.segs = e.manual.map(g => ({ s: g.s, e: g.e }));
+  else { const fit = splitToCount(x, ed.fs, edLabels().length); ed.segs = fit.segs.map(g => ({ s: g.s / ed.fs, e: g.e / ed.fs })); }
+  $('bEdTitle').textContent = e.file.name + ' (' + ed.dur.toFixed(1) + '초)';
+  edSync(); edDraw();
+}
+function edClose() { edStop(); ed.x = null; ed.info = null; ed.e = null; $('bEdit').hidden = true; }
+function edStop() { if (ed.src) { try { ed.src.stop(); } catch (err) { } ed.src = null; } }
+function edPlay(s, en) {
+  if (!ed.x) return; ensureCtx(); edStop();
+  const i0 = Math.max(0, Math.floor(s * ed.fs)), i1 = Math.min(ed.x.length, Math.floor(en * ed.fs));
+  if (i1 - i0 < 10) return;
+  const b = ctx.createBuffer(1, i1 - i0, ed.fs); b.copyToChannel(ed.x.subarray(i0, i1), 0);
+  const src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(); ed.src = src;
+}
+function edSync() {
+  const n = ed.segs.length, m = edLabels().length, ok = n === m;
+  $('bEdInfo').textContent = '구간 ' + n + '개 / 대본 ' + m + '개' + (ok ? ' ✓' : ' — 개수를 맞춰야 적용할 수 있습니다') + (ed.sel >= 0 ? '   선택: ' + (ed.sel + 1) + '번째 (' + ed.segs[ed.sel].s.toFixed(2) + '초 ~ ' + ed.segs[ed.sel].e.toFixed(2) + '초)' : '');
+  $('bEdInfo').className = 'sub' + (ok ? '' : ' warn');
+  $('bEdLabels').textContent = '구간 이름 순서: ' + edLabels().map((l, i) => (i + 1) + '.' + edShow(l)).join('  ');
+  const maxPos = Math.max(0, ed.dur - ed.viewLen);
+  $('bEdPos').value = maxPos > 0 ? String(Math.round(ed.view0 / maxPos * 1000)) : '0';
+  $('v_bEdPos').textContent = ed.view0.toFixed(1) + '초 ~ ' + (ed.view0 + ed.viewLen).toFixed(1) + '초';
+}
+function edDraw() {
+  const cv = $('bEdCv'); if (!cv || !ed.x) return;
+  const dpr = window.devicePixelRatio || 1, W = Math.max(100, cv.clientWidth || 300), H = 150;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const css = getComputedStyle(document.documentElement), cs = n => (css.getPropertyValue(n) || '').trim();
+  const fg = cs('--fg') || '#222', line = cs('--line') || '#ccc', bg = cs('--bg') || '#fff', acc = cs('--acc') || '#4f46e5', warn = cs('--warn') || '#b45309';
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const t0 = ed.view0, t1 = ed.view0 + ed.viewLen, mid = 84;
+  g.fillStyle = acc; g.globalAlpha = 0.18;
+  ed.segs.forEach(sg => { if (sg.e < t0 || sg.s > t1) return; const a = edT2X(sg.s, W), b = edT2X(sg.e, W); g.fillRect(a, 16, Math.max(1, b - a), H - 32); });
+  if (ed.tmp) { const a = edT2X(Math.min(ed.tmp.s, ed.tmp.e), W), b = edT2X(Math.max(ed.tmp.s, ed.tmp.e), W); g.fillRect(a, 16, Math.max(1, b - a), H - 32); }
+  g.globalAlpha = 1;
+  g.strokeStyle = fg; g.globalAlpha = 0.85; g.lineWidth = 1; g.beginPath();                         // 파형
+  const i0 = Math.max(0, Math.floor(t0 * ed.fs)), span = Math.max(1, ed.viewLen * ed.fs / W), amp = 56;
+  for (let px = 0; px < W; px++) {
+    const a = i0 + Math.floor(px * span), b = Math.min(ed.x.length, i0 + Math.floor((px + 1) * span) + 1);
+    let mn = 0, mx = 0; for (let i = a; i < b; i++) { const v = ed.x[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    g.moveTo(px + 0.5, mid - mx * amp * 1.6); g.lineTo(px + 0.5, mid - mn * amp * 1.6 + 0.5);
+  }
+  g.stroke(); g.globalAlpha = 1;
+  g.font = '12px sans-serif'; g.textBaseline = 'top';                                               // 눈금 (초)
+  const step = ed.viewLen > 20 ? 5 : ed.viewLen > 8 ? 1 : ed.viewLen > 3 ? 0.5 : 0.1;
+  for (let t = Math.ceil(t0 / step) * step; t < t1; t += step) { const x = edT2X(t, W); g.strokeStyle = line; g.beginPath(); g.moveTo(x, H - 14); g.lineTo(x, H); g.stroke(); g.fillStyle = fg; g.globalAlpha = 0.6; g.fillText(t.toFixed(step < 1 ? 1 : 0), x + 2, H - 14); g.globalAlpha = 1; }
+  const names = edLabels();
+  ed.segs.forEach((sg, i) => {
+    if (sg.e < t0 || sg.s > t1) return;
+    const a = edT2X(sg.s, W), b = edT2X(sg.e, W), isSel = i === ed.sel;
+    g.strokeStyle = isSel ? warn : acc; g.lineWidth = isSel ? 3 : 1.5; g.strokeRect(a, 16, Math.max(1, b - a), H - 32);
+    g.fillStyle = isSel ? warn : fg; g.fillText((i + 1) + (names[i] ? ' ' + edShow(names[i]) : ' ?'), a + 3, 2);
+    if (isSel) { g.fillStyle = warn; g.fillRect(a - 5, mid - 16, 10, 32); g.fillRect(b - 5, mid - 16, 10, 32); }
+  });
+  if (ed.playT >= 0) { const x = edT2X(ed.playT, W); g.strokeStyle = warn; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+}
+(function wireEditor() {
+  const cv = $('bEdCv'); if (!cv) return;
+  const pos = ev => { const r = cv.getBoundingClientRect(); return (ev.clientX - r.left) * (cv.clientWidth || 300) / (r.width || 300); };
+  const Wd = () => Math.max(100, cv.clientWidth || 300);
+  cv.addEventListener('pointerdown', ev => {
+    if (!ed.x) return;
+    const x = pos(ev), W = Wd(), t = edX2T(x, W);
+    try { cv.setPointerCapture(ev.pointerId); } catch (err) { }
+    if (ed.sel >= 0) {                                                                       // 선택한 구간의 양 끝을 끌면 경계 이동
+      const sg = ed.segs[ed.sel];
+      if (Math.abs(x - edT2X(sg.s, W)) <= 18) { ed.drag = { type: 'l' }; return; }
+      if (Math.abs(x - edT2X(sg.e, W)) <= 18) { ed.drag = { type: 'r' }; return; }
+    }
+    const hit = ed.segs.findIndex(sg => t >= sg.s && t <= sg.e);
+    if (hit >= 0) { ed.sel = hit; ed.drag = null; edSync(); edDraw(); return; }
+    ed.sel = -1; ed.drag = { type: 'new', t0: t }; ed.tmp = { s: t, e: t }; edSync(); edDraw();
+  });
+  cv.addEventListener('pointermove', ev => {
+    const d = ed.drag; if (!d || !ed.x) return;
+    const t = Math.max(0, Math.min(ed.dur, edX2T(pos(ev), Wd())));
+    if (d.type === 'new') { ed.tmp.e = t; }
+    else {
+      const sg = ed.segs[ed.sel], prev = ed.segs[ed.sel - 1], next = ed.segs[ed.sel + 1];
+      if (d.type === 'l') sg.s = Math.max(prev ? prev.e + 0.005 : 0, Math.min(t, sg.e - 0.03));
+      else sg.e = Math.min(next ? next.s - 0.005 : ed.dur, Math.max(t, sg.s + 0.03));
+    }
+    edDraw();
+  });
+  const up = () => {
+    const d = ed.drag; ed.drag = null; if (!d) return;
+    if (d.type === 'new' && ed.tmp) {
+      let a = Math.max(0, Math.min(ed.tmp.s, ed.tmp.e)), b = Math.min(ed.dur, Math.max(ed.tmp.s, ed.tmp.e));
+      const prevE = ed.segs.reduce((m, sg) => sg.e <= d.t0 ? Math.max(m, sg.e) : m, 0), nextS = ed.segs.reduce((m, sg) => sg.s >= d.t0 ? Math.min(m, sg.s) : m, ed.dur);
+      a = Math.max(a, prevE); b = Math.min(b, nextS);
+      ed.tmp = null;
+      if (b - a >= 0.04) { ed.segs.push({ s: a, e: b }); ed.segs.sort((p, q) => p.s - q.s); ed.sel = ed.segs.findIndex(sg => sg.s === a && sg.e === b); }
+    }
+    edSync(); edDraw();
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+})();
+function edSetView(v0, len) { ed.viewLen = Math.max(0.3, Math.min(ed.dur, len)); ed.view0 = Math.max(0, Math.min(ed.dur - ed.viewLen, v0)); edSync(); edDraw(); }
+$('bEdZoomIn').addEventListener('click', () => { const c = ed.view0 + ed.viewLen / 2; edSetView(c - ed.viewLen / 4, ed.viewLen / 2); });
+$('bEdZoomOut').addEventListener('click', () => { const c = ed.view0 + ed.viewLen / 2; edSetView(c - ed.viewLen, ed.viewLen * 2); });
+$('bEdFit').addEventListener('click', () => edSetView(0, ed.dur));
+$('bEdPos').addEventListener('input', () => { const maxPos = Math.max(0, ed.dur - ed.viewLen); edSetView(+$('bEdPos').value / 1000 * maxPos, ed.viewLen); });
+$('bEdPlay').addEventListener('click', () => { if (ed.sel >= 0) edPlay(ed.segs[ed.sel].s, ed.segs[ed.sel].e); else edPlay(ed.view0, ed.view0 + ed.viewLen); });
+$('bEdStop').addEventListener('click', edStop);
+$('bEdDel').addEventListener('click', () => { if (ed.sel < 0) return; ed.segs.splice(ed.sel, 1); ed.sel = -1; edSync(); edDraw(); });
+$('bEdClear').addEventListener('click', () => { ed.segs = []; ed.sel = -1; edSync(); edDraw(); });
+$('bEdThr').addEventListener('input', () => { $('v_bEdThr').textContent = $('bEdThr').value + ' dB'; });
+$('bEdGap').addEventListener('input', () => { $('v_bEdGap').textContent = $('bEdGap').value + ' ms'; });
+$('v_bEdThr').textContent = $('bEdThr').value + ' dB'; $('v_bEdGap').textContent = $('bEdGap').value + ' ms';
+$('bEdAuto').addEventListener('click', () => { if (!ed.x) return; ed.segs = edAuto(+$('bEdThr').value, +$('bEdGap').value); ed.sel = -1; edSync(); edDraw(); });
+$('bEdOk').addEventListener('click', () => {
+  if (!ed.e) return;
+  if (ed.segs.length !== edLabels().length) { edSync(); return; }
+  ed.e.manual = ed.segs.map(g => ({ s: g.s, e: g.e })); ed.e.status = 'idle'; ed.e.msg = '직접 지정한 구간 ' + ed.segs.length + '개 (처리 시작을 누르세요)';
+  edClose(); renderBFiles();
+});
+$('bEdCancel').addEventListener('click', edClose);
 
 function unitFlags(units) {
   const c = checkConsistency(units), bad = new Set();
@@ -2341,10 +2509,14 @@ async function processFile(e, dn, floor, ceil) {
     for (let i = 0; i < buf.length; i++) x[i] += ch[i] / buf.numberOfChannels;
   }
   if (dn > 0) { e.msg = '잡음 제거 중...'; renderBFiles(); await tick(); x = denoise(x, fsB, dn); }
-  const fit = splitToCount(x, fsB, labels.length);
+  let fit;
+  if (e.manual && e.manual.length) {
+    if (e.manual.length !== labels.length) { e.status = 'warn'; e.msg = '직접 지정한 구간 ' + e.manual.length + '개가 대본 ' + labels.length + '개와 다릅니다. "구간 직접 지정"에서 맞춰 주세요.'; return; }
+    fit = { ok: true, segs: manualToSamples(e.manual, fsB, x.length) };
+  } else fit = splitToCount(x, fsB, labels.length);
   if (!fit.ok) {
     e.status = 'warn';
-    e.msg = fit.segs.length + '개 검출됨 (대본은 ' + labels.length + '개). 음절 목록을 고치거나 이 줄을 다시 녹음해 주세요. 음절 사이를 0.5초 이상 쉬었는지 확인하세요.';
+    e.msg = fit.segs.length + '개 검출됨 (대본은 ' + labels.length + '개). "구간 직접 지정"으로 구간을 손으로 정하거나, 음절 목록을 고치거나 다시 녹음해 주세요.';
     return;
   }
   for (let j = 0; j < fit.segs.length; j++) {
